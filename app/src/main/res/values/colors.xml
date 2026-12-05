@@ -1,0 +1,16 @@
+<resources>
+    <color name="brand_primary">#0F52BA</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_surface">#F8FAFC</color>
+    <color name="brand_card">#FFFFFF</color>
+    <color name="brand_outline">#E2E8F0</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="status_success_bg">#DCFCE7</color>
+    <color name="status_success_fg">#166534</color>
+    <color name="status_warn_bg">#FEF3C7</color>
+    <color name="status_warn_fg">#92400E</color>
+    <color name="uber_brand">#111827</color>
+    <color name="ola_brand">#16A34A</color>
+    <color name="rapido_brand">#EAB308</color>
+</resources>

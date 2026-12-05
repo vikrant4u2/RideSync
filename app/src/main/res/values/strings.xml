@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">RideSync</string>
+    <string name="accessibility_service_label">RideSync Ride Automation</string>
+    <string name="accessibility_service_description">
+        Assists you by reading live ride fares and ETAs and automating destination entry or ride selection inside Uber, Ola, and Rapido when you trigger a scan or booking from RideSync.
+    </string>
+
+    <string name="pickup_hint">Tap to set pickup location</string>
+    <string name="dropoff_hint">Where to? Tap to search destination</string>
+    <string name="use_current_location">Current GPS</string>
+    <string name="swap_locations">Swap pickup and dropoff</string>
+    <string name="enable_accessibility">Enable Automation</string>
+    <string name="accessibility_active">Automation Active</string>
+    <string name="auto_confirm_label">Auto-Confirm Booking</string>
+    <string name="view_logs">Logs</string>
+    <string name="stop_automation">Stop</string>
+    <string name="scan_fare">Scan</string>
+    <string name="book_ride">Book</string>
+    <string name="maps_key_notice">Add MAPS_API_KEY in local.properties for Google Maps &amp; Places search. Using Geocoder fallback for search.</string>
+</resources>

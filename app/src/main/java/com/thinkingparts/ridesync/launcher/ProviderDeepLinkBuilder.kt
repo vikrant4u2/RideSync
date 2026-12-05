@@ -1,0 +1,96 @@
+package com.thinkingparts.ridesync.launcher
+
+import com.thinkingparts.ridesync.model.LocationPoint
+import com.thinkingparts.ridesync.model.RideProvider
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
+/**
+ * Pure deep-link and Play Store URI builder for Uber, Ola, and Rapido.
+ */
+object ProviderDeepLinkBuilder {
+
+    fun buildPrimaryUri(
+        provider: RideProvider,
+        pickup: LocationPoint,
+        dropoff: LocationPoint
+    ): String {
+        return when (provider) {
+            RideProvider.UBER -> buildUberUniversalLink(pickup, dropoff)
+            RideProvider.OLA -> buildOlaDeepLink(pickup, dropoff)
+            RideProvider.RAPIDO -> "rapido://"
+        }
+    }
+
+    fun buildFallbackUri(
+        provider: RideProvider,
+        pickup: LocationPoint,
+        dropoff: LocationPoint
+    ): String? {
+        return when (provider) {
+            RideProvider.UBER -> buildUberAppSchemeLink(pickup, dropoff)
+            RideProvider.OLA -> buildOlaWebFallback(pickup, dropoff)
+            RideProvider.RAPIDO -> null
+        }
+    }
+
+    fun buildPlayStoreUri(provider: RideProvider): String =
+        "market://details?id=${provider.packageName}"
+
+    fun buildPlayStoreWebUri(provider: RideProvider): String =
+        "https://play.google.com/store/apps/details?id=${provider.packageName}"
+
+    internal fun buildUberUniversalLink(
+        pickup: LocationPoint,
+        dropoff: LocationPoint
+    ): String {
+        return "https://m.uber.com/ul/?action=setPickup" +
+            "&pickup[latitude]=${pickup.latitude}" +
+            "&pickup[longitude]=${pickup.longitude}" +
+            "&pickup[nickname]=${encode(pickup.name)}" +
+            "&pickup[formatted_address]=${encode(pickup.address)}" +
+            "&dropoff[latitude]=${dropoff.latitude}" +
+            "&dropoff[longitude]=${dropoff.longitude}" +
+            "&dropoff[nickname]=${encode(dropoff.name)}" +
+            "&dropoff[formatted_address]=${encode(dropoff.address)}"
+    }
+
+    internal fun buildUberAppSchemeLink(
+        pickup: LocationPoint,
+        dropoff: LocationPoint
+    ): String {
+        return "uber://?action=setPickup" +
+            "&pickup[latitude]=${pickup.latitude}" +
+            "&pickup[longitude]=${pickup.longitude}" +
+            "&pickup[nickname]=${encode(pickup.name)}" +
+            "&dropoff[latitude]=${dropoff.latitude}" +
+            "&dropoff[longitude]=${dropoff.longitude}" +
+            "&dropoff[nickname]=${encode(dropoff.name)}"
+    }
+
+    internal fun buildOlaDeepLink(
+        pickup: LocationPoint,
+        dropoff: LocationPoint
+    ): String {
+        return "olacabs://app/launch" +
+            "?lat=${pickup.latitude}" +
+            "&lng=${pickup.longitude}" +
+            "&drop_lat=${dropoff.latitude}" +
+            "&drop_lng=${dropoff.longitude}" +
+            "&landing_page=bk"
+    }
+
+    internal fun buildOlaWebFallback(
+        pickup: LocationPoint,
+        dropoff: LocationPoint
+    ): String {
+        return "https://book.olacabs.com/" +
+            "?lat=${pickup.latitude}" +
+            "&lng=${pickup.longitude}" +
+            "&drop_lat=${dropoff.latitude}" +
+            "&drop_lng=${dropoff.longitude}"
+    }
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+}
