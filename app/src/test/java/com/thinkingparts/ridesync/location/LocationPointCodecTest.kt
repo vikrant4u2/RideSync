@@ -83,7 +83,51 @@ class LocationPointCodecTest {
     fun `decodeCategory restores saved ride type and falls back to auto`() {
         assertEquals(RideCategory.BIKE, LocationStorage.decodeCategory(RideCategory.BIKE.name))
         assertEquals(RideCategory.SEDAN, LocationStorage.decodeCategory(RideCategory.SEDAN.name))
+        assertEquals(RideCategory.SUV, LocationStorage.decodeCategory(RideCategory.SUV.name))
         assertEquals(RideCategory.AUTO, LocationStorage.decodeCategory(null))
         assertEquals(RideCategory.AUTO, LocationStorage.decodeCategory("UNKNOWN"))
+    }
+
+    @Test
+    fun `orderedWithFirst places last used category first while preserving order of others`() {
+        val ordered = RideCategory.orderedWithFirst(RideCategory.SUV)
+        assertEquals(
+            listOf(
+                RideCategory.SUV,
+                RideCategory.BIKE,
+                RideCategory.AUTO,
+                RideCategory.MINI,
+                RideCategory.SEDAN
+            ),
+            ordered
+        )
+    }
+
+    @Test
+    fun `encodeCategories and decodeCategories persist multi chip selection with fallback`() {
+        val selected = setOf(RideCategory.BIKE, RideCategory.MINI, RideCategory.SUV)
+        val encoded = LocationStorage.encodeCategories(selected)
+
+        assertEquals(selected, LocationStorage.decodeCategories(encoded, fallback = RideCategory.AUTO))
+        assertEquals(setOf(RideCategory.SEDAN), LocationStorage.decodeCategories(null, fallback = RideCategory.SEDAN))
+        assertEquals(setOf(RideCategory.MINI), LocationStorage.decodeCategories("INVALID", fallback = RideCategory.MINI))
+    }
+
+    @Test
+    fun `orderedWithSelectedFirst places all selected chips before unselected ones`() {
+        val ordered = RideCategory.orderedWithSelectedFirst(
+            first = RideCategory.SEDAN,
+            selected = setOf(RideCategory.SEDAN, RideCategory.MINI)
+        )
+        assertEquals(
+            listOf(
+                RideCategory.SEDAN,
+                RideCategory.MINI,
+                RideCategory.BIKE,
+                RideCategory.AUTO,
+                RideCategory.SUV
+            ),
+            ordered
+        )
     }
 }

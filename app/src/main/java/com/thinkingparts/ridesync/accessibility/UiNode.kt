@@ -12,14 +12,30 @@ data class UiNode(
     val viewId: String? = null,
     val text: String? = null,
     val contentDescription: String? = null,
+    val hintText: String? = null,
     val className: String? = null,
     val isClickable: Boolean = false,
     val isEditable: Boolean = false,
+    val isFocused: Boolean = false,
+    val supportsSetText: Boolean = false,
     val isVisible: Boolean = true,
+    val boundsLeft: Int = 0,
+    val boundsTop: Int = 0,
+    val boundsRight: Int = 0,
+    val boundsBottom: Int = 0,
     val children: List<UiNode> = emptyList()
 ) {
+    val hasBounds: Boolean
+        get() = boundsRight > boundsLeft && boundsBottom > boundsTop
+
+    val centerX: Int
+        get() = (boundsLeft + boundsRight) / 2
+
+    val centerY: Int
+        get() = (boundsTop + boundsBottom) / 2
+
     fun combinedLabel(): String =
-        listOfNotNull(text, contentDescription)
+        listOfNotNull(text, contentDescription, hintText)
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .joinToString(" ")
@@ -59,7 +75,8 @@ object ProviderUiProfiles {
                 RideCategory.BIKE to listOf("uber moto", "moto", "bike"),
                 RideCategory.AUTO to listOf("uber auto", "auto"),
                 RideCategory.MINI to listOf("uber go", "ubergo", "go sedan", "mini"),
-                RideCategory.SEDAN to listOf("premier", "comfort", "uber xl", "sedan")
+                RideCategory.SEDAN to listOf("premier", "comfort", "sedan"),
+                RideCategory.SUV to listOf("uberxl", "uber xl", "suv", "xl")
             ),
             selectRideButtonKeywords = listOf("choose ", "select ", "request "),
             finalBookKeywords = listOf("confirm pickup", "confirm uber", "confirm & request", "book now")
@@ -72,20 +89,35 @@ object ProviderUiProfiles {
                 RideCategory.BIKE to listOf("ola bike", "bike"),
                 RideCategory.AUTO to listOf("ola auto", "auto"),
                 RideCategory.MINI to listOf("ola mini", "mini", "book mini"),
-                RideCategory.SEDAN to listOf("prime sedan", "prime play", "prime", "sedan")
+                RideCategory.SEDAN to listOf("prime sedan", "prime play", "sedan"),
+                RideCategory.SUV to listOf("prime suv", "suv", "innova", "ertiga")
             ),
             selectRideButtonKeywords = listOf("book ", "select ", "continue"),
             finalBookKeywords = listOf("confirm booking", "confirm & book", "book now", "confirm ride")
         ),
         RideProvider.RAPIDO to Profile(
             provider = RideProvider.RAPIDO,
-            dropoffTriggerKeywords = listOf("where are you going", "enter drop", "drop location", "search drop"),
-            dropoffInputKeywords = listOf("enter drop", "drop location", "where are you going", "search"),
+            dropoffTriggerKeywords = listOf(
+                "where are you going",
+                "where do you want to go",
+                "enter drop",
+                "drop location",
+                "search drop"
+            ),
+            dropoffInputKeywords = listOf(
+                "enter drop",
+                "drop location",
+                "where are you going",
+                "where do you want to go",
+                "drop_text",
+                "search"
+            ),
             categoryKeywords = mapOf(
-                RideCategory.BIKE to listOf("rapido bike", "bike lite", "bike"),
+                RideCategory.BIKE to listOf("rapido bike", "bike lite", "scooty", "bike"),
                 RideCategory.AUTO to listOf("rapido auto", "auto"),
-                RideCategory.MINI to listOf("cab economy", "cab non ac", "cab", "mini"),
-                RideCategory.SEDAN to listOf("cab premium", "cab ac", "sedan")
+                RideCategory.MINI to listOf("cab economy", "cab non ac", "mini", "cab"),
+                RideCategory.SEDAN to listOf("cab sedan", "cab premium", "cab ac", "sedan"),
+                RideCategory.SUV to listOf("cab xl", "rapido cab xl", "suv", "xl")
             ),
             selectRideButtonKeywords = listOf("book ", "select ", "proceed"),
             finalBookKeywords = listOf("confirm booking", "book ride", "confirm pickup", "book now")

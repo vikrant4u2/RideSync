@@ -34,7 +34,22 @@ enum class RideCategory(
     BIKE("Bike", listOf("bike", "moto", "uber moto", "rapido bike")),
     AUTO("Auto", listOf("auto", "uber auto", "ola auto", "auto rickshaw")),
     MINI("Mini / Go", listOf("uber go", "ubergo", "mini", "cab", "cab economy", "go")),
-    SEDAN("Sedan / Prime", listOf("premier", "prime", "sedan", "comfort", "xl"))
+    SEDAN("Sedan / Prime", listOf("premier", "prime", "sedan", "comfort")),
+    SUV("SUV", listOf("uberxl", "uber xl", "prime suv", "cab xl", "suv", "xl"));
+
+    companion object {
+        fun orderedWithFirst(first: RideCategory): List<RideCategory> =
+            listOf(first) + entries.filterNot { it == first }
+
+        fun orderedWithSelectedFirst(
+            first: RideCategory,
+            selected: Set<RideCategory>
+        ): List<RideCategory> {
+            val selectedOrdered = orderedWithFirst(first).filter { it in selected }
+            val unselectedOrdered = entries.filterNot { it in selected }
+            return selectedOrdered + unselectedOrdered
+        }
+    }
 }
 
 data class LocationPoint(
@@ -53,6 +68,11 @@ enum class QuoteSource {
     LIVE_ACCESSIBILITY_SCAN,
     ESTIMATED_FALLBACK
 }
+
+data class QuoteKey(
+    val provider: RideProvider,
+    val category: RideCategory
+)
 
 data class RideQuote(
     val provider: RideProvider,
@@ -79,8 +99,22 @@ data class BookingRequest(
     val pickup: LocationPoint,
     val dropoff: LocationPoint,
     val category: RideCategory,
-    val mode: AutomationMode
+    val mode: AutomationMode,
+    val timeoutMillis: Long = 30_000L,
+    val targetCategories: List<RideCategory> = listOf(category)
 )
+
+data class BatchScanState(
+    val isScanning: Boolean = false,
+    val currentIndex: Int = 0,
+    val totalCount: Int = 0,
+    val currentProvider: RideProvider? = null
+)
+
+object BatchScanPlanner {
+    fun buildQueue(installedMap: Map<RideProvider, Boolean>): List<RideProvider> =
+        RideProvider.entries.filter { installedMap[it] == true }
+}
 
 enum class AutomationPhase {
     IDLE,

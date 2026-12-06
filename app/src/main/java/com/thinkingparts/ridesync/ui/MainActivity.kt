@@ -5,13 +5,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -40,6 +44,8 @@ import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.widget.Autocomplete
 import com.google.android.libraries.places.widget.AutocompleteActivity
 import com.google.android.libraries.places.widget.model.AutocompleteActivityMode
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -144,7 +150,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onMapReady(map: GoogleMap) {
         googleMap = map
-        map.uiSettings.isZoomControlsEnabled = true
+        map.uiSettings.isZoomControlsEnabled = false
+        map.uiSettings.isMapToolbarEnabled = false
+        map.uiSettings.isMyLocationButtonEnabled = true
         updateMapViewportPadding()
         val defaultCity = LatLng(12.9716, 77.5946) // Bengaluru default center
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(defaultCity, 12f))
@@ -250,6 +258,25 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         binding.btnLogs.setOnClickListener { showLogsDialog() }
 
+        binding.btnScanAll.setOnClickListener {
+            if (viewModel.uiState.value.batchScanState.isScanning) {
+                viewModel.stopAutomation()
+                return@setOnClickListener
+            }
+            if (viewModel.scanAllApps() == MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED) {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Enable RideSync Automation")
+                    .setMessage(
+                        "Scanning Uber, Ola, and Rapido automatically requires RideSync Ride Automation in Android Accessibility Settings."
+                    )
+                    .setPositiveButton("Open Settings") { _, _ ->
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+
         binding.switchAutoConfirm.setOnCheckedChangeListener { _, isChecked ->
             if (suppressAutoConfirmSwitch) return@setOnCheckedChangeListener
             if (isChecked) {
@@ -273,16 +300,25 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
         }
 
+        reorderCategoryChips(viewModel.startupCategory(), viewModel.startupSelectedCategories())
+
         binding.chipGroupCategory.setOnCheckedStateChangeListener { _, checkedIds ->
             if (suppressCategorySelection) return@setOnCheckedStateChangeListener
-            val category = when (checkedIds.firstOrNull()) {
-                R.id.chipBike -> RideCategory.BIKE
-                R.id.chipAuto -> RideCategory.AUTO
-                R.id.chipMini -> RideCategory.MINI
-                R.id.chipSedan -> RideCategory.SEDAN
-                else -> RideCategory.AUTO
+            val selected = checkedIds.mapNotNull { id ->
+                when (id) {
+                    R.id.chipBike -> RideCategory.BIKE
+                    R.id.chipAuto -> RideCategory.AUTO
+                    R.id.chipMini -> RideCategory.MINI
+                    R.id.chipSedan -> RideCategory.SEDAN
+                    R.id.chipSuv -> RideCategory.SUV
+                    else -> null
+                }
+            }.toSet()
+            if (selected.isEmpty()) {
+                syncCategoryChips(viewModel.uiState.value.selectedCategories)
+                return@setOnCheckedStateChangeListener
             }
-            viewModel.selectCategory(category)
+            viewModel.selectCategories(selected)
         }
     }
 
@@ -317,7 +353,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             binding.btnRecentLocations.visibility = View.GONE
         }
 
-        syncCategoryChip(state.selectedCategory)
+        syncCategoryChips(state.selectedCategories)
 
         val autoBookLabel = if (state.autoConfirmEnabled) "On" else "Off"
         if (state.isAccessibilityEnabled) {
@@ -344,7 +380,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (state.automationState.isRunning) View.VISIBLE else View.GONE
         binding.tvAutomationStatus.text = state.automationState.statusMessage
 
-        renderProviderCards(state.providerCards)
+        val installedCount = state.providerCards.count { it.isInstalled }
+        val scanState = state.batchScanState
+        binding.btnScanAll.text = when {
+            scanState.isScanning -> {
+                val activeName = scanState.currentProvider?.displayName ?: "App"
+                "Scanning ${scanState.currentIndex}/${scanState.totalCount} ($activeName) · Tap to Stop"
+            }
+            installedCount > 0 -> "Scan All Apps ($installedCount)"
+            else -> "Scan All Apps"
+        }
+
+        renderProviderResults(state)
         if (state.pickup != lastRenderedPickup || state.dropoff != lastRenderedDropoff) {
             lastRenderedPickup = state.pickup
             lastRenderedDropoff = state.dropoff
@@ -364,19 +411,294 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.tvAutomationToggle.text = if (isAutomationExpanded) "Hide ▴" else "Options ▾"
     }
 
-    private fun syncCategoryChip(category: RideCategory) {
-        val targetId = when (category) {
-            RideCategory.BIKE -> R.id.chipBike
-            RideCategory.AUTO -> R.id.chipAuto
-            RideCategory.MINI -> R.id.chipMini
-            RideCategory.SEDAN -> R.id.chipSedan
+    private fun categoryChipMap(): Map<RideCategory, Chip> = mapOf(
+        RideCategory.BIKE to binding.chipBike,
+        RideCategory.AUTO to binding.chipAuto,
+        RideCategory.MINI to binding.chipMini,
+        RideCategory.SEDAN to binding.chipSedan,
+        RideCategory.SUV to binding.chipSuv
+    )
+
+    private fun reorderCategoryChips(firstCategory: RideCategory, selectedCategories: Set<RideCategory>) {
+        val chipByCategory = categoryChipMap()
+        suppressCategorySelection = true
+        binding.chipGroupCategory.removeAllViews()
+        RideCategory.orderedWithSelectedFirst(firstCategory, selectedCategories).forEach { category ->
+            chipByCategory[category]?.let { chip ->
+                chip.isChecked = category in selectedCategories
+                binding.chipGroupCategory.addView(chip)
+            }
         }
-        if (binding.chipGroupCategory.checkedChipId != targetId) {
-            suppressCategorySelection = true
-            binding.chipGroupCategory.check(targetId)
-            suppressCategorySelection = false
-        }
+        suppressCategorySelection = false
     }
+
+    private fun syncCategoryChips(selectedCategories: Set<RideCategory>) {
+        val chipByCategory = categoryChipMap()
+        val needsSync = chipByCategory.any { (category, chip) ->
+            chip.isChecked != (category in selectedCategories)
+        }
+        if (!needsSync) return
+        suppressCategorySelection = true
+        chipByCategory.forEach { (category, chip) ->
+            val shouldCheck = category in selectedCategories
+            if (chip.isChecked != shouldCheck) {
+                chip.isChecked = shouldCheck
+            }
+        }
+        suppressCategorySelection = false
+    }
+
+    private fun renderProviderResults(state: MainUiState) {
+        if (state.comparisonRows.size <= 1) {
+            renderProviderCards(state.providerCards)
+            return
+        }
+        renderUnifiedComparisonView(state)
+    }
+
+    private fun renderUnifiedComparisonView(state: MainUiState) {
+        binding.containerProviders.removeAllViews()
+        val card = MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setCardBackgroundColor(getColor(R.color.brand_card))
+            radius = dp(14).toFloat()
+            cardElevation = dp(1).toFloat()
+            strokeColor = getColor(R.color.brand_outline)
+            strokeWidth = dp(1)
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+
+        // Summary header row
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleTv = TextView(this).apply {
+            text = "All Results (${state.comparisonRows.size} ride types)"
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleRow.addView(titleTv)
+        root.addView(titleRow)
+
+        state.bestOverallSummary?.let { summary ->
+            val bestBanner = TextView(this).apply {
+                text = summary
+                setTextColor(getColor(R.color.status_success_fg))
+                background = GradientDrawable().apply {
+                    setColor(getColor(R.color.status_success_bg))
+                    cornerRadius = dp(8).toFloat()
+                }
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            }
+            root.addView(bestBanner)
+        }
+
+        root.addView(buildComparisonHeaderRow())
+        root.addView(buildDividerView())
+
+        state.comparisonRows.forEachIndexed { index, row ->
+            root.addView(buildComparisonCategoryRow(row))
+            if (index < state.comparisonRows.lastIndex) {
+                root.addView(buildDividerView())
+            }
+        }
+
+        root.addView(buildDividerView())
+        root.addView(buildComparisonFooter(state.providerCards))
+
+        card.addView(root)
+        binding.containerProviders.addView(card)
+    }
+
+    private fun buildComparisonHeaderRow(): LinearLayout {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(6))
+        }
+        header.addView(TextView(this).apply {
+            text = "Type"
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
+        })
+        RideProvider.entries.forEach { provider ->
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val dot = View(this).apply {
+                val size = dp(8)
+                layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(4) }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(providerBrandColor(provider))
+                }
+            }
+            val label = TextView(this).apply {
+                text = provider.displayName
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+            }
+            col.addView(dot)
+            col.addView(label)
+            header.addView(col)
+        }
+        return header
+    }
+
+    private fun buildComparisonCategoryRow(row: ComparisonCategoryRowUi): LinearLayout {
+        val rowLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        val catLabel = TextView(this).apply {
+            text = shortCategoryLabel(row.category)
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
+        }
+        rowLayout.addView(catLabel)
+
+        RideProvider.entries.forEach { provider ->
+            val cell = row.cells.getValue(provider)
+            val isHighlighted = cell.isBestOverall || cell.isBestInCategory
+            val cellContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(3)
+                }
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    when {
+                        cell.isBestOverall -> {
+                            setColor(getColor(R.color.status_success_bg))
+                            setStroke(dp(1), getColor(R.color.status_success_fg))
+                        }
+                        cell.isBestInCategory -> setColor(getColor(R.color.status_success_bg))
+                        else -> setColor(Color.TRANSPARENT)
+                    }
+                }
+                setOnClickListener { viewModel.bookProviderRide(provider, row.category) }
+            }
+
+            val fareTv = TextView(this).apply {
+                text = cell.compactFareDisplay
+                gravity = Gravity.CENTER
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(
+                    getColor(if (isHighlighted) R.color.status_success_fg else R.color.text_primary)
+                )
+            }
+            val subTv = TextView(this).apply {
+                text = when {
+                    cell.isLiveQuote -> "${cell.etaDisplay.replace(" mins", "m").replace(" min", "m")} · LIVE"
+                    cell.isInstalled && cell.compactFareDisplay != "--" -> "Est."
+                    !cell.isInstalled -> "Install"
+                    else -> "Tap"
+                }
+                gravity = Gravity.CENTER
+                textSize = 10f
+                setTypeface(null, if (cell.isLiveQuote) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(
+                    getColor(if (cell.isLiveQuote) R.color.status_success_fg else R.color.text_secondary)
+                )
+            }
+            cellContainer.addView(fareTv)
+            cellContainer.addView(subTv)
+            rowLayout.addView(cellContainer)
+        }
+        return rowLayout
+    }
+
+    private fun buildComparisonFooter(cards: List<ProviderCardUi>): LinearLayout {
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val hintTv = TextView(this).apply {
+            text = "Tap any fare cell to open/book · Or scan one app:"
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 11f
+        }
+        footer.addView(hintTv)
+
+        val scanRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        cards.forEachIndexed { index, card ->
+            val btn = MaterialButton(
+                this,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = "Scan ${card.provider.displayName}"
+                textSize = 11f
+                isEnabled = card.isInstalled
+                insetTop = 0
+                insetBottom = 0
+                minHeight = 0
+                setPadding(dp(6), 0, dp(6), 0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    if (index > 0) marginStart = dp(6)
+                }
+                setOnClickListener { viewModel.scanProviderFare(card.provider) }
+            }
+            scanRow.addView(btn)
+        }
+        footer.addView(scanRow)
+        return footer
+    }
+
+    private fun buildDividerView(): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        setBackgroundColor(getColor(R.color.brand_outline))
+    }
+
+    private fun providerBrandColor(provider: RideProvider): Int = when (provider) {
+        RideProvider.UBER -> getColor(R.color.uber_brand)
+        RideProvider.OLA -> getColor(R.color.ola_brand)
+        RideProvider.RAPIDO -> getColor(R.color.rapido_brand)
+    }
+
+    private fun shortCategoryLabel(category: RideCategory): String = when (category) {
+        RideCategory.BIKE -> "Bike"
+        RideCategory.AUTO -> "Auto"
+        RideCategory.MINI -> "Mini / Go"
+        RideCategory.SEDAN -> "Sedan"
+        RideCategory.SUV -> "SUV"
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun renderProviderCards(cards: List<ProviderCardUi>) {
         binding.containerProviders.removeAllViews()
@@ -392,12 +714,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             itemBinding.tvEta.text = card.etaDisplay
             itemBinding.tvBestBadge.visibility = if (card.isBestPrice) View.VISIBLE else View.GONE
 
-            val dotColor = when (card.provider) {
-                RideProvider.UBER -> getColor(R.color.uber_brand)
-                RideProvider.OLA -> getColor(R.color.ola_brand)
-                RideProvider.RAPIDO -> getColor(R.color.rapido_brand)
-            }
-            itemBinding.viewBrandDot.setBackgroundColor(dotColor)
+            itemBinding.viewBrandDot.setBackgroundColor(providerBrandColor(card.provider))
 
             itemBinding.btnScan.isEnabled = card.isInstalled
             itemBinding.btnBook.text = if (card.isInstalled) {
@@ -533,7 +850,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 15f))
             }
             2 -> {
-                map.animateCamera(CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), 120))
+                map.animateCamera(CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), dp(24)))
             }
         }
     }

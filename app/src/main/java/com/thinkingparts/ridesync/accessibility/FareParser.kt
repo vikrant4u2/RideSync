@@ -51,7 +51,7 @@ object FareParser {
         val keywords = profile.categoryKeywords[targetCategory].orEmpty()
         if (keywords.isEmpty()) return emptyList()
 
-        val matches = mutableListOf<ParsedFareOption>()
+        val matches = mutableListOf<Pair<Int, ParsedFareOption>>()
         val seenNodeIds = mutableSetOf<Int>()
 
         fun visit(node: UiNode) {
@@ -59,7 +59,8 @@ object FareParser {
 
             val subtree = node.subtreeText()
             val normalized = subtree.lowercase()
-            val matchedKeyword = keywords.firstOrNull { normalized.contains(it) }
+            val matchedIndex = keywords.indexOfFirst { normalized.contains(it) }
+            val matchedKeyword = keywords.getOrNull(matchedIndex)
             val fareText = extractFareText(subtree)
 
             // Prefer reasonably bounded row containers rather than the entire screen root.
@@ -71,7 +72,7 @@ object FareParser {
                 if (!hasSubMatch && seenNodeIds.add(node.nodeId)) {
                     val clickableId = findBestClickableNodeId(node)
                     matches.add(
-                        ParsedFareOption(
+                        matchedIndex to ParsedFareOption(
                             category = targetCategory,
                             matchedLabel = matchedKeyword.replaceFirstChar { it.uppercase() },
                             fareText = fareText,
@@ -88,7 +89,19 @@ object FareParser {
         }
 
         visit(root)
-        return matches
+        return matches.sortedBy { it.first }.map { it.second }
+    }
+
+    fun findMultiCategoryFareOptions(
+        root: UiNode,
+        provider: RideProvider,
+        targetCategories: List<RideCategory>
+    ): Map<RideCategory, ParsedFareOption> {
+        return targetCategories.distinct().mapNotNull { category ->
+            val best = findCategoryFareOptions(root, provider, category).firstOrNull()
+                ?: return@mapNotNull null
+            category to best
+        }.toMap()
     }
 
     private fun findBestClickableNodeId(node: UiNode): Int {

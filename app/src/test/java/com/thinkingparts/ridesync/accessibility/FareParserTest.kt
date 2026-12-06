@@ -51,4 +51,56 @@ class FareParserTest {
         assertEquals(6, match.clickableNodeId)
         assertNotNull(match.matchedLabel)
     }
+
+    @Test
+    fun `matches suv options for uberxl prime suv and cab xl without colliding with sedan`() {
+        val uberTree = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(nodeId = 2, isClickable = true, children = listOf(UiNode(nodeId = 3, text = "UberXL"), UiNode(nodeId = 4, text = "₹420")))
+            )
+        )
+        val olaTree = UiNode(
+            nodeId = 10,
+            children = listOf(
+                UiNode(nodeId = 11, isClickable = true, children = listOf(UiNode(nodeId = 12, text = "Prime SUV"), UiNode(nodeId = 13, text = "₹395")))
+            )
+        )
+        val rapidoTree = UiNode(
+            nodeId = 20,
+            children = listOf(
+                UiNode(nodeId = 21, isClickable = true, children = listOf(UiNode(nodeId = 22, text = "Cab XL"), UiNode(nodeId = 23, text = "₹360")))
+            )
+        )
+
+        assertEquals("₹420", FareParser.findCategoryFareOptions(uberTree, RideProvider.UBER, RideCategory.SUV).first().fareText)
+        assertEquals("₹395", FareParser.findCategoryFareOptions(olaTree, RideProvider.OLA, RideCategory.SUV).first().fareText)
+        assertEquals("₹360", FareParser.findCategoryFareOptions(rapidoTree, RideProvider.RAPIDO, RideCategory.SUV).first().fareText)
+
+        assertEquals(0, FareParser.findCategoryFareOptions(uberTree, RideProvider.UBER, RideCategory.SEDAN).size)
+        assertEquals(0, FareParser.findCategoryFareOptions(olaTree, RideProvider.OLA, RideCategory.SEDAN).size)
+    }
+
+    @Test
+    fun `extracts multiple selected categories from one fare screen prioritizing exact cab labels`() {
+        val rapidoScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(nodeId = 10, contentDescription = "Auto ride. Estimated fare ₹247in 3 mins."),
+                UiNode(nodeId = 20, contentDescription = "Cab Sedan ride. Estimated fare ₹363in 3 mins."),
+                UiNode(nodeId = 30, contentDescription = "Cab Economy ride. Estimated fare ₹278in 4 mins.")
+            )
+        )
+
+        val results = FareParser.findMultiCategoryFareOptions(
+            root = rapidoScreen,
+            provider = RideProvider.RAPIDO,
+            targetCategories = listOf(RideCategory.AUTO, RideCategory.MINI, RideCategory.SEDAN)
+        )
+
+        assertEquals(3, results.size)
+        assertEquals("₹247", results[RideCategory.AUTO]?.fareText)
+        assertEquals("₹278", results[RideCategory.MINI]?.fareText)
+        assertEquals("₹363", results[RideCategory.SEDAN]?.fareText)
+    }
 }

@@ -216,6 +216,14 @@ class LocationStorage(context: Context) {
     fun loadLastCategory(): RideCategory =
         decodeCategory(prefs.getString(KEY_LAST_CATEGORY, null))
 
+    fun saveSelectedCategories(categories: Set<RideCategory>) {
+        val safe = categories.ifEmpty { setOf(loadLastCategory()) }
+        prefs.edit().putString(KEY_SELECTED_CATEGORIES, encodeCategories(safe)).apply()
+    }
+
+    fun loadSelectedCategories(): Set<RideCategory> =
+        decodeCategories(prefs.getString(KEY_SELECTED_CATEGORIES, null), fallback = loadLastCategory())
+
     fun clearAll() {
         prefs.edit()
             .remove(KEY_LAST_PICKUP)
@@ -230,8 +238,20 @@ class LocationStorage(context: Context) {
         private const val KEY_LAST_DROPOFF = "last_dropoff"
         private const val KEY_RECENT_LOCATIONS = "recent_locations"
         private const val KEY_LAST_CATEGORY = "last_ride_category"
+        private const val KEY_SELECTED_CATEGORIES = "selected_ride_categories"
 
         fun decodeCategory(raw: String?): RideCategory =
             RideCategory.entries.firstOrNull { it.name == raw } ?: RideCategory.AUTO
+
+        fun encodeCategories(categories: Set<RideCategory>): String =
+            categories.joinToString(",") { it.name }
+
+        fun decodeCategories(raw: String?, fallback: RideCategory = RideCategory.AUTO): Set<RideCategory> {
+            if (raw.isNullOrBlank()) return setOf(fallback)
+            val parsed = raw.split(",")
+                .mapNotNull { token -> RideCategory.entries.firstOrNull { it.name == token.trim() } }
+                .toSet()
+            return parsed.ifEmpty { setOf(fallback) }
+        }
     }
 }

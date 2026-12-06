@@ -28,7 +28,7 @@
             android:layout_gravity="top"
             android:orientation="vertical"
             android:paddingHorizontal="12dp"
-            android:paddingTop="8dp">
+            android:paddingTop="4dp">
 
             <TextView
                 android:id="@+id/tvMapsKeyNotice"
@@ -58,7 +58,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp">
+                    android:paddingVertical="6dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -74,7 +74,7 @@
                             android:background="?attr/selectableItemBackground"
                             android:ellipsize="end"
                             android:maxLines="2"
-                            android:paddingVertical="6dp"
+                            android:paddingVertical="4dp"
                             android:text="@string/pickup_hint"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
@@ -83,7 +83,7 @@
                             android:id="@+id/btnCurrentLocation"
                             style="@style/Widget.Material3.Button.TextButton"
                             android:layout_width="wrap_content"
-                            android:layout_height="34dp"
+                            android:layout_height="32dp"
                             android:minWidth="0dp"
                             android:paddingHorizontal="8dp"
                             android:text="@string/use_current_location"
@@ -109,7 +109,7 @@
                             android:background="?attr/selectableItemBackground"
                             android:ellipsize="end"
                             android:maxLines="2"
-                            android:paddingVertical="6dp"
+                            android:paddingVertical="4dp"
                             android:text="@string/dropoff_hint"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
@@ -118,7 +118,7 @@
                             android:id="@+id/btnSwap"
                             style="@style/Widget.Material3.Button.TextButton"
                             android:layout_width="wrap_content"
-                            android:layout_height="34dp"
+                            android:layout_height="32dp"
                             android:minWidth="0dp"
                             android:paddingHorizontal="8dp"
                             android:text="Swap"
@@ -277,7 +277,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.50" />
+        app:layout_constraintGuide_percent="0.36" />
 
     <!-- Bottom Booking & Comparison Panel -->
     <androidx.core.widget.NestedScrollView
@@ -297,14 +297,14 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="14dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="12dp">
+            android:paddingTop="6dp"
+            android:paddingBottom="10dp">
 
             <!-- Collapsible Accessibility, Logs & Auto-Booking Strip -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="6dp"
                 app:cardBackgroundColor="@color/brand_card"
                 app:cardCornerRadius="14dp"
                 app:strokeColor="@color/brand_outline"
@@ -437,7 +437,7 @@
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="6dp"
                 android:scrollbars="none">
 
                 <com.google.android.material.chip.ChipGroup
@@ -445,7 +445,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     app:selectionRequired="true"
-                    app:singleSelection="true">
+                    app:singleSelection="false">
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipBike"
@@ -475,8 +475,29 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Sedan" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipSuv"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SUV" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
+
+            <!-- Single CTA to Scan All Installed Ride Apps -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScanAll"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginBottom="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="0dp"
+                android:text="Scan All Apps"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <!-- Provider Cards Container -->
             <LinearLayout

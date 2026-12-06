@@ -41,6 +41,11 @@ object FareEstimator {
                 RideProvider.OLA -> 70.0 to 19.0
                 RideProvider.UBER -> 75.0 to 20.0
             }
+            RideCategory.SUV -> when (provider) {
+                RideProvider.RAPIDO -> 105.0 to 26.0
+                RideProvider.OLA -> 110.0 to 27.5
+                RideProvider.UBER -> 115.0 to 29.0
+            }
         }
 
         val mid = base + safeKm * perKm

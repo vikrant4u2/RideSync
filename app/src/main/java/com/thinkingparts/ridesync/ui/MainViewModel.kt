@@ -2,6 +2,7 @@ package com.thinkingparts.ridesync.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.provider.Settings
 import android.text.TextUtils
 import androidx.lifecycle.AndroidViewModel
@@ -16,19 +17,26 @@ import com.thinkingparts.ridesync.location.LocationStorage
 import com.thinkingparts.ridesync.model.AutomationMode
 import com.thinkingparts.ridesync.model.AutomationPhase
 import com.thinkingparts.ridesync.model.AutomationState
+import com.thinkingparts.ridesync.model.BatchScanPlanner
+import com.thinkingparts.ridesync.model.BatchScanState
 import com.thinkingparts.ridesync.model.BookingRequest
 import com.thinkingparts.ridesync.model.FareEstimator
 import com.thinkingparts.ridesync.model.LocationPoint
+import com.thinkingparts.ridesync.model.QuoteKey
 import com.thinkingparts.ridesync.model.QuoteSource
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
 import com.thinkingparts.ridesync.model.RideQuote
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class ProviderCardUi(
     val provider: RideProvider,
@@ -39,17 +47,39 @@ data class ProviderCardUi(
     val isBestPrice: Boolean
 )
 
+data class CategoryFareCellUi(
+    val provider: RideProvider,
+    val category: RideCategory,
+    val isInstalled: Boolean,
+    val fareDisplay: String,
+    val compactFareDisplay: String,
+    val etaDisplay: String,
+    val isLiveQuote: Boolean,
+    val isBestInCategory: Boolean,
+    val isBestOverall: Boolean
+)
+
+data class ComparisonCategoryRowUi(
+    val category: RideCategory,
+    val cells: Map<RideProvider, CategoryFareCellUi>
+)
+
 data class MainUiState(
     val pickup: LocationPoint? = null,
     val dropoff: LocationPoint? = null,
     val recentLocations: List<LocationPoint> = emptyList(),
     val distanceKm: Double? = null,
     val selectedCategory: RideCategory = RideCategory.AUTO,
+    val selectedCategories: Set<RideCategory> = setOf(RideCategory.AUTO),
+    val orderedSelectedCategories: List<RideCategory> = listOf(RideCategory.AUTO),
     val autoConfirmEnabled: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val isFetchingLocation: Boolean = false,
     val providerCards: List<ProviderCardUi> = emptyList(),
+    val comparisonRows: List<ComparisonCategoryRowUi> = emptyList(),
+    val bestOverallSummary: String? = null,
     val automationState: AutomationState = AutomationState(),
+    val batchScanState: BatchScanState = BatchScanState(),
     val userBannerMessage: String? = null
 )
 
@@ -62,21 +92,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _pickup = MutableStateFlow(locationStorage.loadLastPickup())
     private val _dropoff = MutableStateFlow(locationStorage.loadLastDropoff())
     private val _recentLocations = MutableStateFlow(locationStorage.loadRecentLocations())
-    private val _category = MutableStateFlow(locationStorage.loadLastCategory())
+    private val _selectedCategories = MutableStateFlow(locationStorage.loadSelectedCategories())
+    private val _category = MutableStateFlow(
+        locationStorage.loadLastCategory().let { last ->
+            if (last in _selectedCategories.value) last else _selectedCategories.value.first()
+        }
+    )
     private val _autoConfirm = MutableStateFlow(false)
     private val _accessibilityEnabled = MutableStateFlow(isAccessibilityServiceEnabled(application))
     private val _fetchingLocation = MutableStateFlow(false)
     private val _installedMap = MutableStateFlow(loadInstalledMap())
+    private val _batchScanState = MutableStateFlow(BatchScanState())
     private val _bannerMessage = MutableStateFlow<String?>(null)
+    private var batchScanJob: Job? = null
 
     private val formInputs = combine(
         _pickup,
         _dropoff,
         _category,
+        _selectedCategories,
         _autoConfirm,
         _accessibilityEnabled
-    ) { pickup, dropoff, category, autoConfirm, accessibilityEnabled ->
-        FormSnapshot(pickup, dropoff, category, autoConfirm, accessibilityEnabled)
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val selectedCats = values[3] as Set<RideCategory>
+        FormSnapshot(
+            pickup = values[0] as LocationPoint?,
+            dropoff = values[1] as LocationPoint?,
+            category = values[2] as RideCategory,
+            selectedCategories = selectedCats,
+            autoConfirm = values[4] as Boolean,
+            accessibilityEnabled = values[5] as Boolean
+        )
     }
 
     val uiState: StateFlow<MainUiState> = combine(
@@ -86,6 +133,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _installedMap,
         AutomationStateRepository.quotes,
         AutomationStateRepository.automationState,
+        _batchScanState,
         _bannerMessage
     ) { values ->
         val form = values[0] as FormSnapshot
@@ -95,9 +143,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val installed = values[3] as Map<RideProvider, Boolean>
         @Suppress("UNCHECKED_CAST")
-        val quotes = values[4] as Map<RideProvider, RideQuote>
+        val quotes = values[4] as Map<QuoteKey, RideQuote>
         val automationState = values[5] as AutomationState
-        val banner = values[6] as String?
+        val batchScanState = values[6] as BatchScanState
+        val banner = values[7] as String?
 
         val distance = if (form.pickup != null && form.dropoff != null) {
             LocationHelper.distanceKm(form.pickup, form.dropoff)
@@ -105,40 +154,114 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             null
         }
 
-        val livePrices = RideProvider.entries.mapNotNull { provider ->
-            val q = quotes[provider]
-            if (q != null && q.category == form.category && q.fareAmountInr != null) {
-                provider to q.fareAmountInr
+        val orderedSelected = RideCategory.orderedWithFirst(form.category)
+            .filter { it in form.selectedCategories }
+            .ifEmpty { listOf(form.category) }
+
+        val liveQuotesForSelected = buildMap<QuoteKey, RideQuote> {
+            orderedSelected.forEach { cat ->
+                RideProvider.entries.forEach { provider ->
+                    val q = quotes[QuoteKey(provider, cat)]
+                    if (q != null && q.source == QuoteSource.LIVE_ACCESSIBILITY_SCAN) {
+                        put(QuoteKey(provider, cat), q)
+                    }
+                }
+            }
+        }
+
+        val bestOverallKey = if (liveQuotesForSelected.isNotEmpty()) {
+            liveQuotesForSelected.entries
+                .filter { it.value.fareAmountInr != null }
+                .minByOrNull { it.value.fareAmountInr ?: Double.MAX_VALUE }
+                ?.key
+        } else if (distance != null) {
+            orderedSelected.flatMap { cat ->
+                RideProvider.entries.map { provider ->
+                    QuoteKey(provider, cat) to FareEstimator.estimate(provider, cat, distance).minInr.toDouble()
+                }
+            }.minByOrNull { it.second }?.first
+        } else {
+            null
+        }
+
+        val bestOverallSummary = bestOverallKey?.let { key ->
+            val live = liveQuotesForSelected[key]
+            if (live?.fareText != null) {
+                "Best live fare: ${key.provider.displayName} ${key.category.displayName} · ${live.fareText}"
+            } else if (distance != null) {
+                val est = FareEstimator.estimate(key.provider, key.category, distance)
+                "Lowest estimate: ${key.provider.displayName} ${key.category.displayName} · ₹${est.minInr}–₹${est.maxInr}"
             } else {
                 null
             }
         }
-        val cheapestProvider = livePrices.minByOrNull { it.second }?.first
+
+        val comparisonRows = orderedSelected.map { cat ->
+            val liveForRow = RideProvider.entries.mapNotNull { provider ->
+                val q = liveQuotesForSelected[QuoteKey(provider, cat)]
+                if (q?.fareAmountInr != null) provider to q.fareAmountInr else null
+            }
+            val bestInRowProvider = if (liveForRow.isNotEmpty()) {
+                liveForRow.minByOrNull { it.second }?.first
+            } else if (distance != null) {
+                RideProvider.entries.minByOrNull { provider ->
+                    FareEstimator.estimate(provider, cat, distance).minInr
+                }
+            } else {
+                null
+            }
+
+            val cells = RideProvider.entries.associateWith { provider ->
+                val isInstalled = installed[provider] == true
+                val quote = liveQuotesForSelected[QuoteKey(provider, cat)]
+                val isLive = quote != null
+                val estRange = distance?.let { FareEstimator.estimate(provider, cat, it) }
+
+                val fareText = when {
+                    isLive && quote?.fareText != null -> quote.fareText
+                    estRange != null -> estRange.formatted()
+                    else -> "Set route to estimate"
+                }
+                val compactFare = when {
+                    isLive && quote?.fareText != null -> quote.fareText
+                    estRange != null -> "₹${estRange.minInr}–${estRange.maxInr}"
+                    else -> "--"
+                }
+                val etaText = when {
+                    isLive && quote?.etaText != null -> quote.etaText
+                    isInstalled -> "Ready to launch"
+                    else -> "Not installed"
+                }
+
+                CategoryFareCellUi(
+                    provider = provider,
+                    category = cat,
+                    isInstalled = isInstalled,
+                    fareDisplay = fareText,
+                    compactFareDisplay = compactFare,
+                    etaDisplay = etaText,
+                    isLiveQuote = isLive,
+                    isBestInCategory = provider == bestInRowProvider,
+                    isBestOverall = QuoteKey(provider, cat) == bestOverallKey
+                )
+            }
+            ComparisonCategoryRowUi(category = cat, cells = cells)
+        }
+
+        val primaryRow = comparisonRows.firstOrNull { it.category == form.category }
+            ?: comparisonRows.firstOrNull()
 
         val cards = RideProvider.entries.map { provider ->
+            val cell = primaryRow?.cells?.get(provider)
             val isInstalled = installed[provider] == true
-            val quote = quotes[provider]?.takeIf { it.category == form.category }
-            val isLive = quote != null && quote.source == QuoteSource.LIVE_ACCESSIBILITY_SCAN
-
-            val fareText = when {
-                isLive && quote?.fareText != null -> quote.fareText
-                distance != null -> FareEstimator.estimate(provider, form.category, distance).formatted()
-                else -> "Set route to estimate"
-            }
-
-            val etaText = when {
-                isLive && quote?.etaText != null -> quote.etaText
-                isInstalled -> "Ready to launch"
-                else -> "Not installed"
-            }
-
+            val isLive = cell?.isLiveQuote == true
             ProviderCardUi(
                 provider = provider,
                 isInstalled = isInstalled,
-                fareDisplay = fareText,
-                etaDisplay = etaText,
+                fareDisplay = cell?.fareDisplay ?: "Set route to estimate",
+                etaDisplay = cell?.etaDisplay ?: if (isInstalled) "Ready to launch" else "Not installed",
                 isLiveQuote = isLive,
-                isBestPrice = provider == cheapestProvider
+                isBestPrice = isLive && (cell?.isBestInCategory == true)
             )
         }
 
@@ -148,18 +271,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             recentLocations = recentLocations,
             distanceKm = distance,
             selectedCategory = form.category,
+            selectedCategories = form.selectedCategories,
+            orderedSelectedCategories = orderedSelected,
             autoConfirmEnabled = form.autoConfirm,
             isAccessibilityEnabled = form.accessibilityEnabled,
             isFetchingLocation = fetchingLocation,
             providerCards = cards,
+            comparisonRows = comparisonRows,
+            bestOverallSummary = bestOverallSummary,
             automationState = automationState,
+            batchScanState = batchScanState,
             userBannerMessage = banner
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = MainUiState()
+        initialValue = MainUiState(
+            selectedCategory = _category.value,
+            selectedCategories = _selectedCategories.value
+        )
     )
+
+    fun startupCategory(): RideCategory = _category.value
+    fun startupSelectedCategories(): Set<RideCategory> = _selectedCategories.value
 
     fun refreshSystemStatus() {
         val context = getApplication<Application>()
@@ -244,9 +378,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectCategory(category: RideCategory) {
-        _category.value = category
-        locationStorage.saveLastCategory(category)
+        selectCategories(setOf(category))
     }
+
+    fun selectCategories(selected: Set<RideCategory>) {
+        if (selected.isEmpty()) return
+        val added = (selected - _selectedCategories.value).firstOrNull()
+        val nextPrimary = when {
+            added != null -> added
+            _category.value in selected -> _category.value
+            else -> selected.first()
+        }
+        _category.value = nextPrimary
+        _selectedCategories.value = selected
+        locationStorage.saveLastCategory(nextPrimary)
+        locationStorage.saveSelectedCategories(selected)
+    }
+
+    private fun orderedSelectedCategories(): List<RideCategory> =
+        RideCategory.orderedWithFirst(_category.value)
+            .filter { it in _selectedCategories.value }
+            .ifEmpty { listOf(_category.value) }
 
     fun setAutoConfirmEnabled(enabled: Boolean) {
         _autoConfirm.value = enabled
@@ -288,28 +440,163 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun scanProviderFare(provider: RideProvider) {
-        launchRideFlow(provider = provider, mode = AutomationMode.COMPARE_AND_PREFILL)
+    enum class ScanAllStartStatus {
+        STARTED,
+        MISSING_ROUTE,
+        NO_PROVIDERS_INSTALLED,
+        ACCESSIBILITY_REQUIRED
     }
 
-    fun bookProviderRide(provider: RideProvider) {
+    fun scanAllApps(): ScanAllStartStatus {
+        val pickup = _pickup.value
+        val dropoff = _dropoff.value
+        if (pickup == null || dropoff == null) {
+            _bannerMessage.value = "Please select both Pickup and Dropoff locations first."
+            return ScanAllStartStatus.MISSING_ROUTE
+        }
+
+        val installed = loadInstalledMap()
+        _installedMap.value = installed
+        val queue = BatchScanPlanner.buildQueue(installed)
+        if (queue.isEmpty()) {
+            _bannerMessage.value = "Install Uber, Ola, or Rapido to scan live fares."
+            return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
+        }
+
+        val accessibilityActive = isAccessibilityServiceEnabled(getApplication()) ||
+            AutomationStateRepository.serviceConnected.value
+        _accessibilityEnabled.value = accessibilityActive
+        if (!accessibilityActive) {
+            return ScanAllStartStatus.ACCESSIBILITY_REQUIRED
+        }
+
+        batchScanJob?.cancel()
+        val category = _category.value
+        val targetCategories = orderedSelectedCategories()
+        batchScanJob = viewModelScope.launch {
+            var completedCount = 0
+            var cancelled = false
+
+            for ((index, provider) in queue.withIndex()) {
+                _batchScanState.value = BatchScanState(
+                    isScanning = true,
+                    currentIndex = index + 1,
+                    totalCount = queue.size,
+                    currentProvider = provider
+                )
+
+                val request = BookingRequest(
+                    provider = provider,
+                    pickup = pickup,
+                    dropoff = dropoff,
+                    category = category,
+                    mode = AutomationMode.COMPARE_AND_PREFILL,
+                    timeoutMillis = 25_000L,
+                    targetCategories = targetCategories
+                )
+                AutomationStateRepository.startAutomation(request)
+
+                val launched = appLauncher.launchProvider(provider, pickup, dropoff)
+                if (launched !is LaunchResult.LaunchedApp) {
+                    AutomationStateRepository.updatePhase(
+                        phase = AutomationPhase.FAILED,
+                        provider = provider,
+                        message = "Skipped ${provider.displayName} (unable to launch)."
+                    )
+                    continue
+                }
+
+                val stepResult = withTimeoutOrNull(27_000L) {
+                    AutomationStateRepository.automationState.first { state ->
+                        state.phase in setOf(
+                            AutomationPhase.AWAITING_USER_CONFIRM,
+                            AutomationPhase.FAILED,
+                            AutomationPhase.CANCELLED
+                        )
+                    }
+                }
+
+                if (stepResult?.phase == AutomationPhase.CANCELLED) {
+                    cancelled = true
+                    break
+                }
+
+                if (stepResult == null) {
+                    AutomationStateRepository.updatePhase(
+                        phase = AutomationPhase.FAILED,
+                        provider = provider,
+                        message = "Timed out scanning ${provider.displayName}; moving to next app."
+                    )
+                } else {
+                    completedCount++
+                }
+
+                if (index < queue.lastIndex) {
+                    delay(600L)
+                }
+            }
+
+            _batchScanState.value = BatchScanState()
+            if (!cancelled) {
+                AutomationStateRepository.updatePhase(
+                    phase = AutomationPhase.IDLE,
+                    provider = null,
+                    message = "Scan complete: checked $completedCount of ${queue.size} app(s)."
+                )
+                bringAppToForeground()
+            }
+        }
+        return ScanAllStartStatus.STARTED
+    }
+
+    fun scanProviderFare(provider: RideProvider) {
+        launchRideFlow(
+            provider = provider,
+            category = _category.value,
+            targetCategories = orderedSelectedCategories(),
+            mode = AutomationMode.COMPARE_AND_PREFILL
+        )
+    }
+
+    fun bookProviderRide(provider: RideProvider, category: RideCategory = _category.value) {
         val mode = if (_autoConfirm.value) {
             AutomationMode.AUTO_CONFIRM_BOOKING
         } else {
             AutomationMode.COMPARE_AND_PREFILL
         }
-        launchRideFlow(provider = provider, mode = mode)
+        launchRideFlow(
+            provider = provider,
+            category = category,
+            targetCategories = listOf(category),
+            mode = mode
+        )
     }
 
     fun stopAutomation() {
+        batchScanJob?.cancel()
+        batchScanJob = null
+        _batchScanState.value = BatchScanState()
         AutomationStateRepository.cancelAutomation()
+    }
+
+    private fun bringAppToForeground() {
+        val app = getApplication<Application>()
+        val intent = Intent(app, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        runCatching { app.startActivity(intent) }
     }
 
     fun clearBanner() {
         _bannerMessage.value = null
     }
 
-    private fun launchRideFlow(provider: RideProvider, mode: AutomationMode) {
+    private fun launchRideFlow(
+        provider: RideProvider,
+        category: RideCategory,
+        targetCategories: List<RideCategory>,
+        mode: AutomationMode
+    ) {
         val pickup = _pickup.value
         val dropoff = _dropoff.value
         if (pickup == null || dropoff == null) {
@@ -327,8 +614,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     provider = provider,
                     pickup = pickup,
                     dropoff = dropoff,
-                    category = _category.value,
-                    mode = mode
+                    category = category,
+                    mode = mode,
+                    targetCategories = targetCategories
                 )
             )
         } else {
@@ -363,6 +651,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val pickup: LocationPoint?,
         val dropoff: LocationPoint?,
         val category: RideCategory,
+        val selectedCategories: Set<RideCategory>,
         val autoConfirm: Boolean,
         val accessibilityEnabled: Boolean
     )

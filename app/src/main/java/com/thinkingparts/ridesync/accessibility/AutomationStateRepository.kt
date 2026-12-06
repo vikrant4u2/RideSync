@@ -3,6 +3,7 @@ package com.thinkingparts.ridesync.accessibility
 import com.thinkingparts.ridesync.model.AutomationPhase
 import com.thinkingparts.ridesync.model.AutomationState
 import com.thinkingparts.ridesync.model.BookingRequest
+import com.thinkingparts.ridesync.model.QuoteKey
 import com.thinkingparts.ridesync.model.RideProvider
 import com.thinkingparts.ridesync.model.RideQuote
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +25,8 @@ object AutomationStateRepository {
     private val _automationState = MutableStateFlow(AutomationState())
     val automationState: StateFlow<AutomationState> = _automationState.asStateFlow()
 
-    private val _quotes = MutableStateFlow<Map<RideProvider, RideQuote>>(emptyMap())
-    val quotes: StateFlow<Map<RideProvider, RideQuote>> = _quotes.asStateFlow()
+    private val _quotes = MutableStateFlow<Map<QuoteKey, RideQuote>>(emptyMap())
+    val quotes: StateFlow<Map<QuoteKey, RideQuote>> = _quotes.asStateFlow()
 
     private var pendingRequestListener: ((BookingRequest?) -> Unit)? = null
 
@@ -39,10 +40,15 @@ object AutomationStateRepository {
     }
 
     fun startAutomation(request: BookingRequest) {
+        val label = if (request.targetCategories.size > 1) {
+            "${request.targetCategories.size} categories"
+        } else {
+            request.category.displayName
+        }
         _automationState.value = AutomationState(
             phase = AutomationPhase.LAUNCHING_APP,
             activeProvider = request.provider,
-            statusMessage = "Launching ${request.provider.displayName} (${request.category.displayName})...",
+            statusMessage = "Launching ${request.provider.displayName} ($label)...",
             logs = listOf(timestamped("Started ${request.mode.name} for ${request.provider.displayName}"))
         )
         pendingRequestListener?.invoke(request)
@@ -72,15 +78,22 @@ object AutomationStateRepository {
     }
 
     fun recordQuote(quote: RideQuote) {
+        recordQuotes(listOf(quote))
+    }
+
+    fun recordQuotes(quotes: List<RideQuote>) {
+        if (quotes.isEmpty()) return
         _quotes.update { current ->
-            current + (quote.provider to quote)
+            current + quotes.associateBy { QuoteKey(it.provider, it.category) }
         }
-        _automationState.update { current ->
-            current.copy(lastQuote = quote)
+        quotes.firstOrNull()?.let { firstQuote ->
+            _automationState.update { current ->
+                current.copy(lastQuote = firstQuote)
+            }
         }
     }
 
-    fun seedQuotes(initial: Map<RideProvider, RideQuote>) {
+    fun seedQuotes(initial: Map<QuoteKey, RideQuote>) {
         _quotes.update { current ->
             initial + current
         }
