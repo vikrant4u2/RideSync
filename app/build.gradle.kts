@@ -23,6 +23,16 @@ val mapsApiKey = localProperties.getProperty("MAPS_API_KEY")
     ?: System.getenv("MAPS_API_KEY")
     ?: "YOUR_GOOGLE_MAPS_AND_PLACES_API_KEY"
 
+// Mobile apps use Google AdMob (which serves Google AdSense/AdMob demand).
+// Defaults to Google's official test IDs when production IDs are not set in local.properties.
+val admobAppId = localProperties.getProperty("ADMOB_APP_ID")
+    ?: System.getenv("ADMOB_APP_ID")
+    ?: "ca-app-pub-3940256099942544~3347511713"
+
+val admobBannerAdUnitId = localProperties.getProperty("ADMOB_BANNER_AD_UNIT_ID")
+    ?: System.getenv("ADMOB_BANNER_AD_UNIT_ID")
+    ?: "ca-app-pub-3940256099942544/9214589741"
+
 android {
     namespace = "com.thinkingparts.ridesync"
     compileSdk = 35
@@ -31,12 +41,15 @@ android {
         applicationId = "com.thinkingparts.ridesync"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
+        buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
+        buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$admobBannerAdUnitId\"")
     }
 
     signingConfigs {
@@ -90,7 +103,10 @@ dependencies {
     // Google Maps & Places SDK
     implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    implementation("com.google.android.libraries.places:places:4.1.0")
+    implementation("com.google.android.libraries.places:places:4.4.1")
+
+    // Google Mobile Ads (AdMob / AdSense for mobile apps)
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

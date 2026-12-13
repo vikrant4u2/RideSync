@@ -1,3 +1,6 @@
-# Copy this file to local.properties and fill in your local SDK path and Google Maps API key.
+# Copy this file to local.properties and fill in your local SDK path, Google Maps API key, and optional AdMob IDs.
 sdk.dir=/Users/silicon/Library/Android/sdk
 MAPS_API_KEY=YOUR_GOOGLE_MAPS_AND_PLACES_API_KEY
+# Optional production AdMob IDs (defaults to Google test ad IDs when omitted)
+# ADMOB_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~xxxxxxxxxx
+# ADMOB_BANNER_AD_UNIT_ID=ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx

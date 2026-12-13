@@ -1,7 +1,11 @@
 package com.thinkingparts.ridesync
 
 import android.app.Application
+import com.google.android.gms.ads.MobileAds
 import com.google.android.libraries.places.api.Places
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class RideSyncApp : Application() {
 
@@ -9,6 +13,9 @@ class RideSyncApp : Application() {
         super.onCreate()
         if (hasConfiguredMapsKey() && !Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(applicationContext, BuildConfig.MAPS_API_KEY)
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            MobileAds.initialize(this@RideSyncApp) {}
         }
     }
 

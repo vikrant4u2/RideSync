@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -21,6 +22,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,6 +33,11 @@ import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
@@ -40,15 +48,19 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
+import com.google.android.libraries.places.api.Places
+import com.google.android.libraries.places.api.model.AutocompletePrediction
+import com.google.android.libraries.places.api.model.AutocompleteSessionToken
 import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.widget.Autocomplete
-import com.google.android.libraries.places.widget.AutocompleteActivity
-import com.google.android.libraries.places.widget.model.AutocompleteActivityMode
+import com.google.android.libraries.places.api.net.FetchPlaceRequest
+import com.google.android.libraries.places.widget.PlaceAutocomplete
+import com.google.android.libraries.places.widget.PlaceAutocompleteActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.thinkingparts.ridesync.BuildConfig
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
@@ -67,8 +79,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private val viewModel: MainViewModel by viewModels()
 
     private var googleMap: GoogleMap? = null
+    private var bannerAdView: AdView? = null
     private var mapTopPaddingPx: Int = 0
     private var mapBottomPaddingPx: Int = 0
+    private var navBarBottomInsetPx: Int = 0
     private var activeSearchTarget: SearchTarget = SearchTarget.DROPOFF
     private var isPinAdjustMode = false
     private var activePinTarget: SearchTarget = SearchTarget.PICKUP
@@ -97,27 +111,21 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     ) { result ->
         val data = result.data ?: return@registerForActivityResult
         when (result.resultCode) {
-            RESULT_OK -> {
-                val place = Autocomplete.getPlaceFromIntent(data)
-                val latLng = place.location
-                if (latLng != null) {
-                    val point = LocationPoint(
-                        name = place.displayName ?: place.formattedAddress ?: "Selected Place",
-                        address = place.formattedAddress ?: place.displayName ?: "",
-                        latitude = latLng.latitude,
-                        longitude = latLng.longitude
-                    )
-                    applySearchResult(point)
-                }
+            PlaceAutocompleteActivity.RESULT_OK -> {
+                val prediction = PlaceAutocomplete.getPredictionFromIntent(data) ?: return@registerForActivityResult
+                val sessionToken = PlaceAutocomplete.getSessionTokenFromIntent(data)
+                fetchSelectedPlaceDetails(prediction, sessionToken)
             }
-            AutocompleteActivity.RESULT_ERROR -> {
-                val status = Autocomplete.getStatusFromIntent(data)
+            PlaceAutocompleteActivity.RESULT_ERROR -> {
+                val status = PlaceAutocomplete.getResultStatusFromIntent(data)
+                val reason = "${status?.statusCode ?: "unknown"}: ${status?.statusMessage ?: "Unknown error"}"
+                Log.e("RideSyncPlaces", "Places Autocomplete RESULT_ERROR $reason")
                 Toast.makeText(
                     this,
-                    "Places API error (${status.statusMessage ?: status.statusCode}). Using Geocoder fallback.",
+                    "Places API error ($reason). Using Geocoder fallback.",
                     Toast.LENGTH_LONG
                 ).show()
-                showFallbackSearchDialog(activeSearchTarget)
+                showFallbackSearchDialog(activeSearchTarget, reason)
             }
         }
     }
@@ -136,6 +144,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (RideSyncApp.hasConfiguredMapsKey()) View.GONE else View.VISIBLE
 
         setupControls()
+        setupBottomBannerAd()
         observeUiState()
 
         if (!viewModel.hasSavedPickup() && hasLocationPermission()) {
@@ -145,7 +154,19 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onResume() {
         super.onResume()
+        bannerAdView?.resume()
         viewModel.refreshSystemStatus()
+    }
+
+    override fun onPause() {
+        bannerAdView?.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        bannerAdView?.destroy()
+        bannerAdView = null
+        super.onDestroy()
     }
 
     override fun onMapReady(map: GoogleMap) {
@@ -733,21 +754,60 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun openLocationSearch(target: SearchTarget) {
         activeSearchTarget = target
         if (RideSyncApp.hasConfiguredMapsKey()) {
-            val fields = listOf(
-                Place.Field.ID,
-                Place.Field.DISPLAY_NAME,
-                Place.Field.FORMATTED_ADDRESS,
-                Place.Field.LOCATION
-            )
-            val intent = Autocomplete.IntentBuilder(AutocompleteActivityMode.OVERLAY, fields)
-                .build(this)
+            val intent = PlaceAutocomplete.createIntent(this) { }
             placesAutocompleteLauncher.launch(intent)
         } else {
             showFallbackSearchDialog(target)
         }
     }
 
-    private fun showFallbackSearchDialog(target: SearchTarget) {
+    private fun fetchSelectedPlaceDetails(
+        prediction: AutocompletePrediction,
+        sessionToken: AutocompleteSessionToken?
+    ) {
+        val fields = listOf(
+            Place.Field.ID,
+            Place.Field.DISPLAY_NAME,
+            Place.Field.FORMATTED_ADDRESS,
+            Place.Field.LOCATION
+        )
+        val request = FetchPlaceRequest.builder(prediction.placeId, fields)
+            .apply {
+                if (sessionToken != null) setSessionToken(sessionToken)
+            }
+            .build()
+        Places.createClient(this)
+            .fetchPlace(request)
+            .addOnSuccessListener { response ->
+                val place = response.place
+                val latLng = place.location
+                if (latLng != null) {
+                    val fallbackName = prediction.getPrimaryText(null).toString()
+                    val fallbackAddress = prediction.getFullText(null).toString()
+                    val point = LocationPoint(
+                        name = place.displayName ?: fallbackName.ifBlank { "Selected Place" },
+                        address = place.formattedAddress ?: fallbackAddress.ifBlank { fallbackName },
+                        latitude = latLng.latitude,
+                        longitude = latLng.longitude
+                    )
+                    applySearchResult(point)
+                } else {
+                    showFallbackSearchDialog(activeSearchTarget, "Selected place has no coordinates")
+                }
+            }
+            .addOnFailureListener { error ->
+                val reason = error.localizedMessage ?: "Place details lookup failed"
+                Log.e("RideSyncPlaces", "Places fetchPlace failed: $reason", error)
+                Toast.makeText(
+                    this,
+                    "Places API error ($reason). Using Geocoder fallback.",
+                    Toast.LENGTH_LONG
+                ).show()
+                showFallbackSearchDialog(activeSearchTarget, reason)
+            }
+    }
+
+    private fun showFallbackSearchDialog(target: SearchTarget, placesError: String? = null) {
         val input = EditText(this).apply {
             hint = if (target == SearchTarget.PICKUP) "Enter pickup area or address" else "Enter destination address"
             setPadding(48, 32, 48, 32)
@@ -757,9 +817,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             addView(input)
         }
 
+        val message = if (placesError != null) {
+            "Google Places API error ($placesError). Using Android Geocoder fallback."
+        } else {
+            "Using Android Geocoder fallback (add MAPS_API_KEY in local.properties for Google Places Autocomplete)."
+        }
+
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(if (target == SearchTarget.PICKUP) "Search Pickup" else "Search Dropoff")
-            .setMessage("Using Android Geocoder fallback (add MAPS_API_KEY in local.properties for Google Places Autocomplete).")
+            .setMessage(message)
             .setView(container)
             .setPositiveButton("Search", null)
             .setNegativeButton("Cancel", null)
@@ -983,12 +1049,12 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun applySystemBarInsets() {
         val baseTopPad = (8 * resources.displayMetrics.density).toInt()
-        val baseBottomPadding = (12 * resources.displayMetrics.density).toInt()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            navBarBottomInsetPx = bars.bottom
             binding.topMapOverlay.updatePadding(top = baseTopPad + bars.top)
-            binding.scrollControls.updatePadding(bottom = baseBottomPadding + bars.bottom)
+            updateBottomBarInsets()
             windowInsets
         }
 
@@ -1001,12 +1067,39 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         binding.cardPinAdjustBar.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-            val barHeight = if (isPinAdjustMode) view.height + (16 * resources.displayMetrics.density).toInt() else 0
+            val bottomMargin = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+            val barHeight = if (isPinAdjustMode) view.height + bottomMargin + dp(6) else 0
             if (barHeight != mapBottomPaddingPx) {
                 mapBottomPaddingPx = barHeight
                 updateMapViewportPadding()
             }
         }
+    }
+
+    private fun setExpandedMapMode(expanded: Boolean) {
+        binding.scrollControls.visibility = if (expanded) View.GONE else View.VISIBLE
+        val rootLayout = binding.root as? ConstraintLayout ?: return
+        ConstraintSet().apply {
+            clone(rootLayout)
+            clear(R.id.mapContainer, ConstraintSet.BOTTOM)
+            if (expanded) {
+                connect(
+                    R.id.mapContainer,
+                    ConstraintSet.BOTTOM,
+                    R.id.adBannerContainer,
+                    ConstraintSet.TOP
+                )
+            } else {
+                connect(
+                    R.id.mapContainer,
+                    ConstraintSet.BOTTOM,
+                    R.id.guidelineMapSplit,
+                    ConstraintSet.TOP
+                )
+            }
+            applyTo(rootLayout)
+        }
+        updateBottomBarInsets()
     }
 
     private fun enterPinAdjustMode(target: SearchTarget) {
@@ -1017,6 +1110,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnAdjustPins.text = "Done"
         binding.pinCrosshairContainer.visibility = View.VISIBLE
         binding.cardPinAdjustBar.visibility = View.VISIBLE
+        setExpandedMapMode(true)
 
         val isPickup = target == SearchTarget.PICKUP
         binding.btnTogglePinTarget.text = if (isPickup) "Pickup" else "Drop"
@@ -1028,17 +1122,20 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val fallback = if (isPickup) viewModel.uiState.value.dropoff else viewModel.uiState.value.pickup
         val focusPoint = existing ?: fallback
 
-        googleMap?.let { map ->
-            if (focusPoint != null) {
-                val targetLatLng = LatLng(focusPoint.latitude, focusPoint.longitude)
-                val targetZoom = map.cameraPosition.zoom.coerceAtLeast(16f)
-                map.animateCamera(CameraUpdateFactory.newLatLngZoom(targetLatLng, targetZoom))
-                refreshPinPreview(targetLatLng)
-            } else {
-                refreshPinPreview(map.cameraPosition.target)
+        binding.mapContainer.post {
+            if (!isPinAdjustMode) return@post
+            updateMapViewportPadding()
+            googleMap?.let { map ->
+                if (focusPoint != null) {
+                    val targetLatLng = LatLng(focusPoint.latitude, focusPoint.longitude)
+                    val targetZoom = map.cameraPosition.zoom.coerceAtLeast(16f)
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(targetLatLng, targetZoom))
+                    refreshPinPreview(targetLatLng)
+                } else {
+                    refreshPinPreview(map.cameraPosition.target)
+                }
             }
         }
-        updateMapViewportPadding()
     }
 
     private fun exitPinAdjustMode() {
@@ -1050,8 +1147,12 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnAdjustPins.text = "Adjust Pin"
         binding.pinCrosshairContainer.visibility = View.GONE
         binding.cardPinAdjustBar.visibility = View.GONE
-        updateMapViewportPadding()
-        updateMapMarkers(viewModel.uiState.value.pickup, viewModel.uiState.value.dropoff)
+        setExpandedMapMode(false)
+
+        binding.mapContainer.post {
+            updateMapViewportPadding()
+            updateMapMarkers(viewModel.uiState.value.pickup, viewModel.uiState.value.dropoff)
+        }
     }
 
     private fun refreshPinPreview(latLng: LatLng) {
@@ -1100,6 +1201,52 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             Toast.LENGTH_SHORT
         ).show()
         exitPinAdjustMode()
+    }
+
+    private fun updateBottomBarInsets() {
+        val baseBottomPadding = dp(10)
+        val bannerVisible = binding.adBannerContainer.visibility == View.VISIBLE
+        if (bannerVisible) {
+            binding.adBannerContainer.updatePadding(bottom = navBarBottomInsetPx)
+            binding.scrollControls.updatePadding(bottom = baseBottomPadding)
+        } else {
+            binding.scrollControls.updatePadding(bottom = baseBottomPadding + navBarBottomInsetPx)
+        }
+        binding.cardPinAdjustBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = dp(10) + if (!bannerVisible && isPinAdjustMode) navBarBottomInsetPx else 0
+        }
+    }
+
+    private fun setupBottomBannerAd() {
+        binding.adBannerContainer.post {
+            if (isFinishing || isDestroyed) return@post
+            val density = resources.displayMetrics.density
+            val containerWidthPx = binding.adBannerContainer.width
+                .takeIf { it > 0 }
+                ?: resources.displayMetrics.widthPixels
+            val adWidthDp = (containerWidthPx / density).toInt().coerceAtLeast(320)
+            val adSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, adWidthDp)
+
+            val adView = AdView(this).apply {
+                adUnitId = BuildConfig.ADMOB_BANNER_AD_UNIT_ID
+                setAdSize(adSize)
+                adListener = object : AdListener() {
+                    override fun onAdLoaded() {
+                        binding.adBannerContainer.visibility = View.VISIBLE
+                        updateBottomBarInsets()
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        binding.adBannerContainer.visibility = View.GONE
+                        updateBottomBarInsets()
+                    }
+                }
+            }
+            binding.adBannerContainer.removeAllViews()
+            binding.adBannerContainer.addView(adView)
+            bannerAdView = adView
+            adView.loadAd(AdRequest.Builder().build())
+        }
     }
 
     private fun updateMapViewportPadding() {
