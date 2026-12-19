@@ -113,6 +113,14 @@ object LocationPointCodec {
             abs(a.longitude - b.longitude) < 0.0001
         return closeCoords || (a.name.equals(b.name, ignoreCase = true) && a.address.equals(b.address, ignoreCase = true))
     }
+
+    /** Returns the candidate saved location nearest to [target], or null when [candidates] is empty. */
+    fun findClosest(
+        target: LocationPoint,
+        candidates: List<LocationPoint>
+    ): LocationPoint? = candidates.minByOrNull { candidate ->
+        LocationHelper.distanceKm(target, candidate)
+    }
 }
 
 /**

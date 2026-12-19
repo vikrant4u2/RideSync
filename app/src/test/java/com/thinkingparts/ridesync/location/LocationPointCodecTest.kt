@@ -130,4 +130,24 @@ class LocationPointCodecTest {
             ordered
         )
     }
+
+    @Test
+    fun `findClosest returns saved place nearest to current gps and null when empty`() {
+        val borivaliHome = LocationPoint("WING-A15", "Borivali East", 19.2220, 72.8630, label = "Home")
+        val andheriOffice = LocationPoint("FT Tower", "Andheri East", 19.1150, 72.8550, label = "Work")
+        val dadarStation = LocationPoint("Dadar", "Mumbai", 19.0178, 72.8478)
+
+        val currentNearAndheri = LocationPoint("Current Location", "Suren Rd", 19.1162, 72.8561)
+        val currentNearBorivali = LocationPoint("Current Location", "Siddharth Nagar", 19.2215, 72.8622)
+
+        assertEquals(
+            andheriOffice,
+            LocationPointCodec.findClosest(currentNearAndheri, listOf(borivaliHome, andheriOffice, dadarStation))
+        )
+        assertEquals(
+            borivaliHome,
+            LocationPointCodec.findClosest(currentNearBorivali, listOf(borivaliHome, andheriOffice, dadarStation))
+        )
+        assertNull(LocationPointCodec.findClosest(currentNearBorivali, emptyList()))
+    }
 }

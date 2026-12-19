@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.location.LocationManager
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
@@ -18,6 +19,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
@@ -25,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -38,6 +41,11 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.OnMapReadyCallback
@@ -75,6 +83,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private enum class SearchTarget { PICKUP, DROPOFF }
 
+    private enum class LocationAction { NONE, LAUNCH_AUTO_FILL_SAVED, FETCH_EXACT_GPS }
+
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
 
@@ -93,6 +103,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private var suppressAutoConfirmSwitch = false
     private var suppressCategorySelection = false
     private var isAutomationExpanded = false
+    private var pendingLocationAction = LocationAction.NONE
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -100,9 +111,22 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
-            viewModel.fetchCurrentLocationAsPickup()
+            enableMyLocationLayerIfPermitted()
+            ensureDeviceLocationEnabled(pendingLocationAction)
         } else {
+            pendingLocationAction = LocationAction.NONE
             Toast.makeText(this, "Location permission denied", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val locationSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val action = pendingLocationAction
+        pendingLocationAction = LocationAction.NONE
+        if (result.resultCode == RESULT_OK) {
+            enableMyLocationLayerIfPermitted()
+            runLocationAction(action)
         }
     }
 
@@ -148,14 +172,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         setupBottomBannerAd()
         observeUiState()
 
-        if (!viewModel.hasSavedPickup() && hasLocationPermission()) {
-            viewModel.fetchCurrentLocationAsPickup()
+        if (savedInstanceState == null) {
+            ensureLocationEnabled(LocationAction.LAUNCH_AUTO_FILL_SAVED)
         }
     }
 
     override fun onResume() {
         super.onResume()
         bannerAdView?.resume()
+        enableMyLocationLayerIfPermitted()
         viewModel.refreshSystemStatus()
     }
 
@@ -227,16 +252,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         binding.btnCurrentLocation.setOnClickListener {
-            if (hasLocationPermission()) {
-                viewModel.fetchCurrentLocationAsPickup()
-            } else {
-                locationPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
-                )
-            }
+            ensureLocationEnabled(LocationAction.FETCH_EXACT_GPS)
         }
 
         binding.btnSwap.setOnClickListener { viewModel.swapLocations() }
@@ -1053,6 +1069,80 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
         return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isDeviceLocationEnabled(): Boolean {
+        val locationManager = getSystemService(LocationManager::class.java) ?: return false
+        return LocationManagerCompat.isLocationEnabled(locationManager)
+    }
+
+    private fun ensureLocationEnabled(action: LocationAction) {
+        if (!hasLocationPermission()) {
+            pendingLocationAction = action
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+            return
+        }
+        ensureDeviceLocationEnabled(action)
+    }
+
+    private fun ensureDeviceLocationEnabled(action: LocationAction) {
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L).build()
+        val settingsRequest = LocationSettingsRequest.Builder()
+            .addLocationRequest(locationRequest)
+            .setAlwaysShow(true)
+            .build()
+
+        LocationServices.getSettingsClient(this)
+            .checkLocationSettings(settingsRequest)
+            .addOnSuccessListener {
+                pendingLocationAction = LocationAction.NONE
+                enableMyLocationLayerIfPermitted()
+                runLocationAction(action)
+            }
+            .addOnFailureListener { exception ->
+                if (exception is ResolvableApiException) {
+                    try {
+                        pendingLocationAction = action
+                        locationSettingsLauncher.launch(
+                            IntentSenderRequest.Builder(exception.resolution).build()
+                        )
+                    } catch (_: Exception) {
+                        pendingLocationAction = LocationAction.NONE
+                        if (!isDeviceLocationEnabled()) {
+                            showLocationSettingsFallbackDialog()
+                        }
+                    }
+                } else {
+                    pendingLocationAction = LocationAction.NONE
+                    if (!isDeviceLocationEnabled()) {
+                        showLocationSettingsFallbackDialog()
+                    }
+                }
+            }
+    }
+
+    private fun runLocationAction(action: LocationAction) {
+        when (action) {
+            LocationAction.LAUNCH_AUTO_FILL_SAVED -> viewModel.autoFillClosestPickupFromCurrentLocation()
+            LocationAction.FETCH_EXACT_GPS -> viewModel.fetchCurrentLocationAsPickup()
+            LocationAction.NONE -> Unit
+        }
+    }
+
+    private fun showLocationSettingsFallbackDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.enable_location_title)
+            .setMessage(R.string.enable_location_message)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     @Suppress("MissingPermission")

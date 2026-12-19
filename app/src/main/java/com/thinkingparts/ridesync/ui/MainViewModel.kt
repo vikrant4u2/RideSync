@@ -90,7 +90,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val locationStorage = LocationStorage(application)
 
     private val _pickup = MutableStateFlow(locationStorage.loadLastPickup())
-    private val _dropoff = MutableStateFlow(locationStorage.loadLastDropoff())
+    private val _dropoff = MutableStateFlow<LocationPoint?>(null)
     private val _recentLocations = MutableStateFlow(locationStorage.loadRecentLocations())
     private val _selectedCategories = MutableStateFlow(locationStorage.loadSelectedCategories())
     private val _category = MutableStateFlow(
@@ -105,6 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _batchScanState = MutableStateFlow(BatchScanState())
     private val _bannerMessage = MutableStateFlow<String?>(null)
     private var batchScanJob: Job? = null
+    private var pickupSetInSession = false
 
     private val formInputs = combine(
         _pickup,
@@ -316,6 +317,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun hasSavedPickup(): Boolean = _pickup.value != null
 
     fun setPickup(point: LocationPoint) {
+        pickupSetInSession = true
         val resolved = locationStorage.resolveWithSavedLabel(point)
         _pickup.value = resolved
         locationStorage.saveLastPickup(resolved)
@@ -359,6 +361,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun swapLocations() {
+        pickupSetInSession = true
         val currentPickup = _pickup.value
         val currentDropoff = _dropoff.value
         _pickup.value = currentDropoff
@@ -425,6 +428,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 _bannerMessage.value = "Could not detect current GPS location. Tap Pickup to search."
             }
+        }
+    }
+
+    /** Auto-fills pickup from the saved place closest to current GPS on launch, falling back to current GPS. */
+    fun autoFillClosestPickupFromCurrentLocation() {
+        viewModelScope.launch {
+            _fetchingLocation.value = true
+            val gpsPoint = locationHelper.getCurrentLocationPoint()
+            _fetchingLocation.value = false
+            if (gpsPoint == null) {
+                if (_pickup.value == null) {
+                    _bannerMessage.value = "Could not detect current GPS location. Tap Pickup to search."
+                }
+                return@launch
+            }
+            if (pickupSetInSession) return@launch
+            val closestSaved = LocationPointCodec.findClosest(gpsPoint, _recentLocations.value)
+            setPickup(closestSaved ?: gpsPoint)
         }
     }
 

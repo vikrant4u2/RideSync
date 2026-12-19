@@ -10,6 +10,9 @@
     <string name="dropoff_hint">Where to? Tap to search destination</string>
     <string name="use_current_location">Current GPS</string>
     <string name="swap_locations">Swap pickup and dropoff</string>
+    <string name="enable_location_title">Location is Turned Off</string>
+    <string name="enable_location_message">Turn on device location so RideSync can detect your pickup point and center the map accurately.</string>
+    <string name="open_settings">Open Settings</string>
     <string name="enable_accessibility">Enable Automation</string>
     <string name="accessibility_active">Automation Active</string>
     <string name="auto_confirm_label">Auto-Confirm Booking</string>
