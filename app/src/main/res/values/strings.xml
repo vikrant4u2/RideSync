@@ -1,8 +1,9 @@
 <resources>
     <string name="app_name">RideSync</string>
+    <string name="app_version_format">RideSync v%1$s</string>
     <string name="accessibility_service_label">RideSync Ride Automation</string>
     <string name="accessibility_service_description">
-        Assists you by reading live ride fares and ETAs and automating destination entry or ride selection inside Uber, Ola, and Rapido when you trigger a scan or booking from RideSync.
+        Assists you by reading live ride fares and ETAs and automating destination entry or ride selection inside Uber, Ola, Rapido, and Bharat Taxi when you trigger a scan or booking from RideSync.
     </string>
 
     <string name="pickup_hint">Tap to set pickup location</string>

@@ -229,6 +229,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val etaText = when {
                     isLive && quote?.etaText != null -> quote.etaText
+                    isLive -> ""
                     isInstalled -> "Ready to launch"
                     else -> "Not installed"
                 }
@@ -251,7 +252,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val primaryRow = comparisonRows.firstOrNull { it.category == form.category }
             ?: comparisonRows.firstOrNull()
 
-        val cards = RideProvider.entries.map { provider ->
+        val unorderedCards = RideProvider.entries.map { provider ->
             val cell = primaryRow?.cells?.get(provider)
             val isInstalled = installed[provider] == true
             val isLive = cell?.isLiveQuote == true
@@ -263,6 +264,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isLiveQuote = isLive,
                 isBestPrice = isLive && (cell?.isBestInCategory == true)
             )
+        }
+        val cards = if (orderedSelected.size <= 1 && primaryRow != null) {
+            ProviderCardRanker.sortForCategory(
+                cards = unorderedCards,
+                category = primaryRow.category,
+                liveQuotes = liveQuotesForSelected,
+                distanceKm = distance
+            )
+        } else {
+            unorderedCards
         }
 
         MainUiState(
@@ -629,8 +640,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         when (val result = appLauncher.launchProvider(provider, pickup, dropoff)) {
             is LaunchResult.LaunchedApp -> {
-                if (!accessibilityActive && provider == RideProvider.RAPIDO) {
-                    _bannerMessage.value = "Opened Rapido. Enable Accessibility Service to auto-fill destination & scan fares."
+                if (!accessibilityActive &&
+                    (provider == RideProvider.RAPIDO || provider == RideProvider.BHARAT_TAXI)
+                ) {
+                    _bannerMessage.value =
+                        "Opened ${provider.displayName}. Enable Accessibility Service to auto-fill destination & scan fares."
                 }
             }
             is LaunchResult.OpenedPlayStore -> {

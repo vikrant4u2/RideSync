@@ -539,4 +539,275 @@ class RideAutomationEngineTest {
         assertEquals("₹363", paused.quotes.first { it.category == RideCategory.SEDAN }.fareText)
         assertFalse(engine.hasActiveSession())
     }
+
+    @Test
+    fun `uber scrolls fare list for missing categories and matches child button text`() {
+        var now = 1_000L
+        val engine = RideAutomationEngine(clockMillis = { now })
+
+        engine.start(
+            BookingRequest(
+                provider = RideProvider.UBER,
+                pickup = pickup,
+                dropoff = dropoff,
+                category = RideCategory.MINI,
+                targetCategories = listOf(RideCategory.BIKE, RideCategory.MINI, RideCategory.SUV),
+                mode = AutomationMode.COMPARE_AND_PREFILL
+            )
+        )
+
+        val collapsedSheet = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 100,
+                    isScrollable = true,
+                    boundsLeft = 0,
+                    boundsTop = 1173,
+                    boundsRight = 1080,
+                    boundsBottom = 2376,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 10,
+                            isClickable = true,
+                            children = listOf(UiNode(nodeId = 11, contentDescription = "Premier XL,Fare ₹406.15,6 minutes away"))
+                        ),
+                        UiNode(
+                            nodeId = 20,
+                            isClickable = true,
+                            children = listOf(UiNode(nodeId = 21, contentDescription = "Uber Go AC,Fare ₹507.20,9 minutes away"))
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 200,
+                    viewId = "order_selection_request_button",
+                    isClickable = true,
+                    children = listOf(UiNode(nodeId = 201, text = "Choose Premier XL"))
+                )
+            )
+        )
+
+        val scrollCmd = engine.evaluateWindow(RideProvider.UBER.packageName, collapsedSheet)
+        assertTrue(scrollCmd is AutomationCommand.ScrollForward)
+        assertEquals(100, (scrollCmd as AutomationCommand.ScrollForward).nodeId)
+
+        now += 1_200L
+        val bottomSheet = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 100,
+                    isScrollable = true,
+                    boundsLeft = 0,
+                    boundsTop = 252,
+                    boundsRight = 1080,
+                    boundsBottom = 1821,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 30,
+                            isClickable = true,
+                            children = listOf(UiNode(nodeId = 31, contentDescription = "Scooty,Fare ₹92.34,6 minutes away"))
+                        )
+                    )
+                )
+            )
+        )
+
+        val pauseCmd = engine.evaluateWindow(RideProvider.UBER.packageName, bottomSheet)
+        assertTrue(pauseCmd is AutomationCommand.PauseForUserConfirmation)
+        val paused = pauseCmd as AutomationCommand.PauseForUserConfirmation
+        assertEquals(3, paused.quotes.size)
+        assertEquals("₹92.34", paused.quotes.first { it.category == RideCategory.BIKE }.fareText)
+        assertEquals("₹507.20", paused.quotes.first { it.category == RideCategory.MINI }.fareText)
+        assertEquals("₹406.15", paused.quotes.first { it.category == RideCategory.SUV }.fareText)
+        assertFalse(engine.hasActiveSession())
+    }
+
+    @Test
+    fun `bharat taxi dismisses promo modal, enters destination, and extracts ride options`() {
+        var now = 1_000L
+        val engine = RideAutomationEngine(clockMillis = { now })
+
+        engine.start(
+            BookingRequest(
+                provider = RideProvider.BHARAT_TAXI,
+                pickup = LocationPoint("Current GPS", "Indiranagar, Bengaluru", 12.9784, 77.6408),
+                dropoff = dropoff,
+                category = RideCategory.SEDAN,
+                targetCategories = listOf(RideCategory.AUTO, RideCategory.MINI, RideCategory.SEDAN, RideCategory.SUV),
+                mode = AutomationMode.COMPARE_AND_PREFILL
+            )
+        )
+
+        val homeScreen = UiNode(
+            nodeId = 1,
+            isScrollable = true,
+            children = listOf(
+                UiNode(
+                    nodeId = 9,
+                    contentDescription = "Get Flat ₹50 Cashback on Your First Ride"
+                ),
+                UiNode(
+                    nodeId = 10,
+                    viewId = "home_where_are_you_going",
+                    isClickable = true,
+                    contentDescription = "Where are you going ",
+                    children = listOf(UiNode(nodeId = 11, text = "Where would you like to go?"))
+                )
+            )
+        )
+        val triggerCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, homeScreen)
+        assertTrue(triggerCmd is AutomationCommand.ClickNode)
+        assertEquals(10, (triggerCmd as AutomationCommand.ClickNode).nodeId)
+
+        now += 1_200L
+        val gotItModal = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(nodeId = 20, text = "Introducing Scheduled Rides"),
+                UiNode(
+                    nodeId = 21,
+                    viewId = "schedule_ride_info_got_it",
+                    isClickable = true,
+                    contentDescription = "Got it, dismiss"
+                )
+            )
+        )
+        val dismissCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, gotItModal)
+        assertTrue(dismissCmd is AutomationCommand.ClickNode)
+        assertEquals(21, (dismissCmd as AutomationCommand.ClickNode).nodeId)
+
+        now += 1_200L
+        val searchScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 30,
+                    isClickable = true,
+                    contentDescription = "Currently selected source is Indiranagar change source"
+                ),
+                UiNode(
+                    nodeId = 31,
+                    text = "Where are you going?",
+                    hintText = "Where are you going?",
+                    className = "android.widget.EditText",
+                    isEditable = true,
+                    isFocused = true
+                )
+            )
+        )
+        val setDropCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, searchScreen)
+        assertTrue(setDropCmd is AutomationCommand.SetText)
+        assertEquals(31, (setDropCmd as AutomationCommand.SetText).nodeId)
+
+        now += 1_200L
+        val suggestionsScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 31,
+                    text = "MG Road, Bengaluru",
+                    contentDescription = "Where are you going?",
+                    hintText = "Where are you going?",
+                    className = "android.widget.EditText",
+                    isEditable = true,
+                    isFocused = true
+                ),
+                UiNode(
+                    nodeId = 40,
+                    viewId = "home_favourite_item",
+                    isClickable = true,
+                    contentDescription = "Work location, Office Tower click here to book"
+                ),
+                UiNode(
+                    nodeId = 41,
+                    isClickable = true,
+                    contentDescription = "Office Tower, Residency Area, Bengaluru, 4.2 km"
+                )
+            )
+        )
+        val pickCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, suggestionsScreen)
+        assertTrue(pickCmd is AutomationCommand.ClickNode)
+        assertEquals(41, (pickCmd as AutomationCommand.ClickNode).nodeId)
+
+        now += 1_200L
+        val confirmPickupScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(nodeId = 45, text = "Confirm pick up location"),
+                UiNode(
+                    nodeId = 46,
+                    viewId = "confirm_footer_src",
+                    isClickable = true,
+                    contentDescription = " confirm pickup location",
+                    children = listOf(UiNode(nodeId = 47, text = "Confirm Location"))
+                )
+            )
+        )
+        val confirmPinCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, confirmPickupScreen)
+        assertTrue(confirmPinCmd is AutomationCommand.ClickNode)
+        assertEquals(46, (confirmPinCmd as AutomationCommand.ClickNode).nodeId)
+
+        now += 1_200L
+        val fareScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(nodeId = 50, viewId = "choose_ride_card_auto", isClickable = true, contentDescription = "Auto, ₹ 245, capacity 3"),
+                UiNode(nodeId = 51, viewId = "choose_ride_card_cab_economy", isClickable = true, contentDescription = "Cab Economy, ₹ 287, capacity 4"),
+                UiNode(nodeId = 52, viewId = "choose_ride_card_cab_sedan", isClickable = true, contentDescription = "Cab Sedan, ₹ 299, capacity 4"),
+                UiNode(nodeId = 53, viewId = "choose_ride_card_cab_xl", isClickable = true, contentDescription = "Cab XL, ₹ 385, capacity 6")
+            )
+        )
+        val selectCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, fareScreen)
+        assertTrue(selectCmd is AutomationCommand.ClickNode)
+        assertEquals(52, (selectCmd as AutomationCommand.ClickNode).nodeId)
+
+        now += 1_200L
+        val pauseCmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, fareScreen)
+        assertTrue(pauseCmd is AutomationCommand.PauseForUserConfirmation)
+        val paused = pauseCmd as AutomationCommand.PauseForUserConfirmation
+        assertEquals(4, paused.quotes.size)
+        assertEquals("₹299", paused.quote?.fareText)
+        assertFalse(engine.hasActiveSession())
+    }
+
+    @Test
+    fun `replaces leading plus code with landmark name when entering dropoff query`() {
+        val now = 1_000L
+        val engine = RideAutomationEngine(clockMillis = { now })
+
+        engine.start(
+            BookingRequest(
+                provider = RideProvider.BHARAT_TAXI,
+                pickup = LocationPoint("Current GPS", "Borivali, Mumbai", 19.2288, 72.8541),
+                dropoff = LocationPoint(
+                    "FT Tower",
+                    "4V94+4M7, Suren Rd, Gundavali, Andheri East, Mumbai, Maharashtra 400093, India",
+                    19.1180,
+                    72.8567
+                ),
+                category = RideCategory.SEDAN,
+                mode = AutomationMode.COMPARE_AND_PREFILL
+            )
+        )
+
+        val searchScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 31,
+                    text = "Where are you going?",
+                    hintText = "Where are you going?",
+                    className = "android.widget.EditText",
+                    isEditable = true,
+                    isFocused = true
+                )
+            )
+        )
+
+        val cmd = engine.evaluateWindow(RideProvider.BHARAT_TAXI.packageName, searchScreen)
+        assertTrue(cmd is AutomationCommand.SetText)
+        assertEquals("FT Tower, Suren Rd, Gundavali, Andheri East, Mumbai", (cmd as AutomationCommand.SetText).text)
+    }
 }

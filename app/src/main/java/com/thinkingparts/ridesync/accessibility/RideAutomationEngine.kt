@@ -10,6 +10,7 @@ import com.thinkingparts.ridesync.model.RideQuote
 sealed interface AutomationCommand {
     data class ClickNode(val nodeId: Int, val reason: String) : AutomationCommand
     data class SetText(val nodeId: Int, val text: String, val reason: String) : AutomationCommand
+    data class ScrollForward(val nodeId: Int, val reason: String) : AutomationCommand
     data class UpdateStatus(val phase: AutomationPhase, val message: String) : AutomationCommand
     data class ReportQuote(
         val quote: RideQuote,
@@ -48,6 +49,7 @@ class RideAutomationEngine(
         SET_DROPOFF_TEXT,
         AUTOCOMPLETE_SUGGESTION,
         SELECT_CATEGORY,
+        SCROLL_FARES,
         FINAL_CONFIRM
     }
 
@@ -74,6 +76,9 @@ class RideAutomationEngine(
     private var selectedCategoryNode = false
     private var tappedFinalConfirm = false
     private var latestQuote: RideQuote? = null
+    private val discoveredQuotes = linkedMapOf<com.thinkingparts.ridesync.model.RideCategory, RideQuote>()
+    private val discoveredPriorities = mutableMapOf<com.thinkingparts.ridesync.model.RideCategory, Int>()
+    private var scrollAttempts = 0
     private var lastDispatchedCommand: AutomationCommand? = null
     private var lastActionKind: ActionKind? = null
 
@@ -99,6 +104,9 @@ class RideAutomationEngine(
         selectedCategoryNode = false
         tappedFinalConfirm = false
         latestQuote = null
+        discoveredQuotes.clear()
+        discoveredPriorities.clear()
+        scrollAttempts = 0
         lastDispatchedCommand = null
         lastActionKind = null
     }
@@ -139,6 +147,7 @@ class RideAutomationEngine(
                 }
                 ActionKind.AUTOCOMPLETE_SUGGESTION -> clickedAutocompleteSuggestion = false
                 ActionKind.SELECT_CATEGORY -> selectedCategoryNode = false
+                ActionKind.SCROLL_FARES -> if (scrollAttempts > 0) scrollAttempts--
                 ActionKind.FINAL_CONFIRM -> tappedFinalConfirm = false
                 null -> Unit
             }
@@ -189,38 +198,78 @@ class RideAutomationEngine(
             provider = request.provider,
             targetCategories = requestedCategories
         )
-        if (parsedByCategory.isNotEmpty()) {
-            val allQuotes = requestedCategories.mapNotNull { category ->
-                val option = parsedByCategory[category] ?: return@mapNotNull null
-                RideQuote(
-                    provider = request.provider,
-                    category = category,
-                    isAppInstalled = true,
-                    fareText = option.fareText,
-                    fareAmountInr = option.fareAmountInr,
-                    etaText = option.etaText,
-                    matchedLabel = option.matchedLabel,
-                    source = QuoteSource.LIVE_ACCESSIBILITY_SCAN,
-                    updatedAtMillis = now
-                )
+        parsedByCategory.forEach { (category, option) ->
+            val quote = RideQuote(
+                provider = request.provider,
+                category = category,
+                isAppInstalled = true,
+                fareText = option.fareText,
+                fareAmountInr = option.fareAmountInr,
+                etaText = option.etaText,
+                matchedLabel = option.matchedLabel,
+                source = QuoteSource.LIVE_ACCESSIBILITY_SCAN,
+                updatedAtMillis = now
+            )
+            val existing = discoveredQuotes[category]
+            val existingPriority = discoveredPriorities[category] ?: Int.MAX_VALUE
+            if (existing == null ||
+                option.keywordPriority < existingPriority ||
+                (option.keywordPriority == existingPriority && quote.fareText != existing.fareText)
+            ) {
+                discoveredQuotes[category] = quote
+                discoveredPriorities[category] = option.keywordPriority
             }
-            val primaryCategory = if (parsedByCategory.containsKey(request.category)) {
+        }
+
+        val hasAllCategories = requestedCategories.all { it in discoveredQuotes }
+        val scrollableFareList = if (scrollAttempts < 4) {
+            findScrollableFareContainer(
+                nodes = allNodes,
+                hasMatchedFares = parsedByCategory.isNotEmpty() || discoveredQuotes.isNotEmpty(),
+                triggerKeywords = profile.dropoffTriggerKeywords
+            )
+        } else {
+            null
+        }
+
+        // Scroll through the fare sheet when any requested category is not yet visible.
+        val shouldScrollForMore = when (request.mode) {
+            AutomationMode.COMPARE_AND_PREFILL -> !hasAllCategories && scrollableFareList != null
+            AutomationMode.AUTO_CONFIRM_BOOKING -> !parsedByCategory.containsKey(request.category) && scrollableFareList != null
+        }
+        if (shouldScrollForMore && scrollableFareList != null) {
+            scrollAttempts++
+            lastActionAtMillis = now
+            return trackDispatch(
+                ActionKind.SCROLL_FARES,
+                AutomationCommand.ScrollForward(
+                    nodeId = scrollableFareList.nodeId,
+                    reason = "Scrolling ${request.provider.displayName} options for remaining categories"
+                )
+            )
+        }
+
+        if (discoveredQuotes.isNotEmpty()) {
+            val allQuotes = requestedCategories.mapNotNull { discoveredQuotes[it] }
+            val primaryCategory = if (discoveredQuotes.containsKey(request.category)) {
                 request.category
             } else {
-                parsedByCategory.keys.first()
+                allQuotes.first().category
             }
-            val bestOption = parsedByCategory.getValue(primaryCategory)
-            val quote = allQuotes.first { it.category == primaryCategory }
+            val visibleOption = parsedByCategory[primaryCategory]
+            val quote = discoveredQuotes.getValue(primaryCategory)
             latestQuote = quote
 
-            if (!selectedCategoryNode) {
+            if (!selectedCategoryNode && visibleOption != null &&
+                (request.mode == AutomationMode.AUTO_CONFIRM_BOOKING || hasAllCategories || allQuotes.size == 1)
+            ) {
                 selectedCategoryNode = true
                 lastActionAtMillis = now
                 return trackDispatch(
                     ActionKind.SELECT_CATEGORY,
                     AutomationCommand.ClickNode(
-                        nodeId = bestOption.clickableNodeId,
-                        reason = "Selected ${bestOption.matchedLabel} (${bestOption.fareText})"
+                        nodeId = visibleOption.clickableNodeId,
+                        reason = "Selected ${visibleOption.matchedLabel} (${visibleOption.fareText})"
                     )
                 )
             }
@@ -234,10 +283,10 @@ class RideAutomationEngine(
                     activeRequest = null
                     val summary = if (allQuotes.size > 1) {
                         val cheapest = allQuotes.minByOrNull { it.fareAmountInr ?: Double.MAX_VALUE }?.fareText
-                            ?: bestOption.fareText
+                            ?: quote.fareText
                         "Scanned ${allQuotes.size} categories on ${request.provider.displayName} (from $cheapest)."
                     } else {
-                        "Fare scanned on ${request.provider.displayName}: ${bestOption.fareText}. Ready for your confirmation."
+                        "Fare scanned on ${request.provider.displayName}: ${quote.fareText}. Ready for your confirmation."
                     }
                     AutomationCommand.PauseForUserConfirmation(
                         quote = quote,
@@ -262,7 +311,7 @@ class RideAutomationEngine(
                         activeRequest = null
                         AutomationCommand.FinishSuccess(
                             quote = quote,
-                            message = "Triggered booking confirmation on ${request.provider.displayName} (${bestOption.fareText}).",
+                            message = "Triggered booking confirmation on ${request.provider.displayName} (${quote.fareText}).",
                             quotes = allQuotes
                         )
                     } else {
@@ -375,7 +424,9 @@ class RideAutomationEngine(
         val inputAppearsEmpty = editableDropoff != null && isInputStillEmpty(editableDropoff)
 
         // 3. If user typed dropoff text (and input is no longer empty), try clicking the top autocomplete suggestion row.
-        if (typedDropoffText && !clickedAutocompleteSuggestion && !inputAppearsEmpty) {
+        if (typedDropoffText && !clickedAutocompleteSuggestion && !inputAppearsEmpty &&
+            now - lastTextEntryMillis >= 1_200L
+        ) {
             val suggestionNode = findAutocompleteSuggestion(allNodes, request.dropoff)
             if (suggestionNode != null) {
                 clickedAutocompleteSuggestion = true
@@ -455,11 +506,27 @@ class RideAutomationEngine(
     }
 
     private fun isInputStillEmpty(node: UiNode): Boolean {
-        val label = node.combinedLabel().lowercase()
         val textValue = node.text?.trim()?.lowercase().orEmpty()
+        val placeholders = setOf(
+            "",
+            "enter drop",
+            "enter drop location",
+            "where to",
+            "where to?",
+            "where are you going",
+            "where are you going?",
+            "where do you want to go?",
+            "select destination"
+        )
+        if (textValue.isNotEmpty() && textValue !in placeholders && !textValue.startsWith("add stop")) {
+            return false
+        }
+
+        val label = node.combinedLabel().lowercase()
         if (label.isEmpty()) return true
         if (label.contains("enter drop") || label.contains("input field") ||
-            label.contains("where to") || label.contains("where are you going")
+            label.contains("where to") || label.contains("where are you going") ||
+            label.contains("add stop") || label.contains("select destination")
         ) {
             return true
         }
@@ -467,12 +534,31 @@ class RideAutomationEngine(
     }
 
     private fun buildLocationQuery(location: LocationPoint): String {
-        val raw = location.address.ifBlank { location.name }.trim()
-        if (raw.length <= 55) return raw
-        val segments = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        if (segments.isEmpty()) return raw.take(55)
+        val plusCodeSegment = Regex("""^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,4}$""", RegexOption.IGNORE_CASE)
+        val rawAddress = location.address.trim()
+        val addressSegments = rawAddress.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val hadLeadingPlusCode = addressSegments.firstOrNull()?.let { plusCodeSegment.matches(it) } == true
+        val cleanedSegments = addressSegments.filterNot { plusCodeSegment.matches(it) }
+
+        val cleanName = location.name.substringAfter(" · ", location.name).trim()
+        val usableName = cleanName.takeIf {
+            it.isNotEmpty() &&
+                !plusCodeSegment.matches(it) &&
+                !it.equals("Current GPS", ignoreCase = true) &&
+                !it.equals("Current Location", ignoreCase = true) &&
+                !it.equals("Selected Place", ignoreCase = true) &&
+                !it.equals("Pinned Location", ignoreCase = true)
+        }
+
+        val combinedSegments = if (hadLeadingPlusCode && usableName != null) {
+            listOf(usableName) + cleanedSegments.filterNot { it.equals(usableName, ignoreCase = true) }
+        } else {
+            cleanedSegments.ifEmpty { listOfNotNull(usableName) }
+        }
+
+        if (combinedSegments.isEmpty()) return rawAddress.take(55)
         val builder = StringBuilder()
-        for (segment in segments) {
+        for (segment in combinedSegments) {
             if (builder.isEmpty()) {
                 builder.append(segment)
             } else if (builder.length + segment.length + 2 <= 55) {
@@ -481,7 +567,7 @@ class RideAutomationEngine(
                 break
             }
         }
-        return builder.toString().ifBlank { raw.take(55) }
+        return builder.toString().ifBlank { rawAddress.take(55) }
     }
 
     private fun isCurrentLocationRequest(location: LocationPoint): Boolean {
@@ -510,27 +596,45 @@ class RideAutomationEngine(
             val idLower = node.viewId?.lowercase().orEmpty()
             val label = node.combinedLabel().lowercase()
             !label.contains("select on map") &&
-                (idLower.endsWith("pickup_text") || label.startsWith("pickup location is"))
+                (idLower.endsWith("pickup_text") ||
+                    idLower.endsWith("ub__location_edit_search_pickup_view") ||
+                    label.startsWith("pickup location") ||
+                    label.startsWith("currently selected source") ||
+                    label.contains("starting from"))
         }
     }
 
     private fun isPickupFocusActive(nodes: List<UiNode>): Boolean =
-        nodes.any { it.combinedLabel().lowercase() == "pickup location select on map" }
+        nodes.any { node ->
+            val label = node.combinedLabel().lowercase()
+            label == "pickup location select on map" ||
+                (node.isEditable && node.isFocused && label.contains("starting from"))
+        }
 
     private fun isDropFocusActive(nodes: List<UiNode>): Boolean =
-        nodes.any { it.combinedLabel().lowercase() == "drop location select on map" }
+        nodes.any { node ->
+            val label = node.combinedLabel().lowercase()
+            label == "drop location select on map" ||
+                (node.isEditable && node.isFocused && !isPickupNode(node))
+        }
 
     private fun findConfirmForMeButton(nodes: List<UiNode>): UiNode? {
         val exactById = nodes.firstOrNull { node ->
-            node.viewId?.lowercase()?.endsWith("bfse_dismiss_btn") == true
+            val idLower = node.viewId?.lowercase().orEmpty()
+            idLower.endsWith("bfse_dismiss_btn") ||
+                idLower.endsWith("schedule_ride_info_got_it") ||
+                idLower.endsWith("confirm_footer_src")
         }
         if (exactById != null) return exactById
 
         return nodes.lastOrNull { node ->
-            val label = node.combinedLabel().lowercase()
+            val label = node.combinedLabel().trim().lowercase()
             val subtree = node.subtreeText().lowercase()
             (node.isClickable || node.children.isEmpty()) &&
                 (label.contains("no, booking for me") ||
+                    label.contains("got it, dismiss") ||
+                    label == "confirm pickup location" ||
+                    label == "confirm location" ||
                     (subtree.contains("no, booking for me") &&
                         !subtree.contains("booking for someone else") &&
                         subtree.length <= 60))
@@ -540,7 +644,11 @@ class RideAutomationEngine(
     private fun isPickupNode(node: UiNode): Boolean {
         val idLower = node.viewId?.lowercase().orEmpty()
         val label = node.combinedLabel().lowercase()
-        return idLower.contains("pickup") || label.startsWith("pickup ") || label.contains("pickup location")
+        return idLower.contains("pickup") ||
+            label.startsWith("pickup ") ||
+            label.contains("pickup location") ||
+            label.startsWith("currently selected source") ||
+            label.contains("starting from")
     }
 
     private fun isSemanticDropInput(node: UiNode): Boolean {
@@ -550,7 +658,9 @@ class RideAutomationEngine(
         if (label.contains("select on map")) return false
         return idLower.endsWith("drop_text") ||
             label.contains("input field") ||
-            label.startsWith("drop location is")
+            label.startsWith("drop location is") ||
+            label == "where are you going?" ||
+            label == "select destination"
     }
 
     private fun findEditableInput(nodes: List<UiNode>, keywords: List<String>): UiNode? {
@@ -572,7 +682,10 @@ class RideAutomationEngine(
     private fun findMatchingClickableNode(nodes: List<UiNode>, keywords: List<String>): UiNode? {
         return nodes.firstOrNull { node ->
             if (isPickupNode(node)) return@firstOrNull false
-            val label = node.combinedLabel().lowercase()
+            val directLabel = node.combinedLabel().lowercase()
+            val label = directLabel.ifBlank {
+                if (node.isClickable && node.children.size <= 4) node.subtreeText().lowercase() else ""
+            }
             if (label.isEmpty() || label.contains("select on map")) return@firstOrNull false
             keywords.any { label.contains(it) } && (node.isClickable || node.children.isEmpty())
         }
@@ -581,8 +694,46 @@ class RideAutomationEngine(
     private fun findMatchingButton(nodes: List<UiNode>, keywords: List<String>): UiNode? {
         return nodes.firstOrNull { node ->
             if (!node.isClickable) return@firstOrNull false
-            val label = node.combinedLabel().lowercase()
+            val directLabel = node.combinedLabel().lowercase()
+            val label = directLabel.ifBlank {
+                if (node.children.size <= 4) node.subtreeText().lowercase() else ""
+            }
             label.isNotEmpty() && keywords.any { label.contains(it) }
+        }
+    }
+
+    private fun findScrollableFareContainer(
+        nodes: List<UiNode>,
+        hasMatchedFares: Boolean,
+        triggerKeywords: List<String>
+    ): UiNode? {
+        val scrollable = nodes.filter { it.isScrollable }
+        if (scrollable.isEmpty()) return null
+
+        val isHomeScreenWithTrigger = !hasMatchedFares && nodes.any { node ->
+            val label = node.combinedLabel().lowercase()
+            triggerKeywords.any { label.contains(it) }
+        }
+        if (isHomeScreenWithTrigger) return null
+
+        val isFareSheetScreen = hasMatchedFares || nodes.any { node ->
+            val idLower = node.viewId?.lowercase().orEmpty()
+            val labelLower = node.combinedLabel().lowercase()
+            idLower == "order_selection_order_list" ||
+                idLower == "order_selection_request_button" ||
+                idLower.startsWith("choose_ride_card_") ||
+                labelLower.contains("choose a ride") ||
+                (FareParser.extractFareText(labelLower) != null &&
+                    !labelLower.contains("cashback") &&
+                    !labelLower.contains("offer") &&
+                    !labelLower.contains("credits applied"))
+        }
+        if (!isFareSheetScreen) return null
+
+        return scrollable.maxByOrNull { node ->
+            val subtreeFareHit = if (FareParser.extractFareText(node.subtreeText()) != null) 10_000 else 0
+            val height = if (node.hasBounds) (node.boundsBottom - node.boundsTop) else 0
+            subtreeFareHit + height
         }
     }
 
@@ -600,7 +751,11 @@ class RideAutomationEngine(
                 val idLower = node.viewId?.lowercase().orEmpty()
                 !idLower.contains("bottom_nav") &&
                     !idLower.contains("pickup") &&
-                    !idLower.contains("discovery_widget")
+                    !idLower.contains("discovery_widget") &&
+                    !idLower.contains("favourite") &&
+                    !idLower.contains("schedule") &&
+                    !idLower.contains("got_it") &&
+                    !idLower.contains("promo")
             }
             .mapNotNull { node ->
                 val subtree = node.subtreeText().lowercase()

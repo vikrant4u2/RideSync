@@ -142,6 +142,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         binding.tvMapsKeyNotice.visibility =
             if (RideSyncApp.hasConfiguredMapsKey()) View.GONE else View.VISIBLE
+        binding.tvAppVersion.text = getString(R.string.app_version_format, BuildConfig.VERSION_NAME)
 
         setupControls()
         setupBottomBannerAd()
@@ -558,7 +559,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             setTextColor(getColor(R.color.text_secondary))
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.78f)
         })
         RideProvider.entries.forEach { provider ->
             val col = LinearLayout(this).apply {
@@ -567,8 +568,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val dot = View(this).apply {
-                val size = dp(8)
-                layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(4) }
+                val size = dp(7)
+                layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(3) }
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(providerBrandColor(provider))
@@ -577,7 +578,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val label = TextView(this).apply {
                 text = provider.displayName
                 setTextColor(getColor(R.color.text_primary))
-                textSize = 12f
+                textSize = 10.5f
+                maxLines = 2
+                gravity = Gravity.CENTER
                 setTypeface(null, Typeface.BOLD)
             }
             col.addView(dot)
@@ -596,9 +599,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val catLabel = TextView(this).apply {
             text = shortCategoryLabel(row.category)
             setTextColor(getColor(R.color.text_primary))
-            textSize = 12f
+            textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.78f)
         }
         rowLayout.addView(catLabel)
 
@@ -629,7 +632,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val fareTv = TextView(this).apply {
                 text = cell.compactFareDisplay
                 gravity = Gravity.CENTER
-                textSize = 12f
+                textSize = 11.5f
+                maxLines = 1
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(
                     getColor(if (isHighlighted) R.color.status_success_fg else R.color.text_primary)
@@ -637,13 +641,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
             val subTv = TextView(this).apply {
                 text = when {
-                    cell.isLiveQuote -> "${cell.etaDisplay.replace(" mins", "m").replace(" min", "m")} · LIVE"
+                    cell.isLiveQuote -> {
+                        val formattedEta = cell.etaDisplay
+                            .replace(Regex("""\s*(?:minutes?|mins?)\b""", RegexOption.IGNORE_CASE), "m")
+                            .trim()
+                        if (formattedEta.isNotEmpty()) "$formattedEta · LIVE" else "LIVE"
+                    }
                     cell.isInstalled && cell.compactFareDisplay != "--" -> "Est."
                     !cell.isInstalled -> "Install"
                     else -> "Tap"
                 }
                 gravity = Gravity.CENTER
-                textSize = 10f
+                textSize = 9.5f
                 setTypeface(null, if (cell.isLiveQuote) Typeface.BOLD else Typeface.NORMAL)
                 setTextColor(
                     getColor(if (cell.isLiveQuote) R.color.status_success_fg else R.color.text_secondary)
@@ -668,34 +677,38 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
         footer.addView(hintTv)
 
-        val scanRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
-        }
-        cards.forEachIndexed { index, card ->
-            val btn = MaterialButton(
-                this,
-                null,
-                com.google.android.material.R.attr.materialButtonOutlinedStyle
-            ).apply {
-                text = "Scan ${card.provider.displayName}"
-                textSize = 11f
-                isEnabled = card.isInstalled
-                insetTop = 0
-                insetBottom = 0
-                minHeight = 0
-                setPadding(dp(6), 0, dp(6), 0)
-                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
-                    if (index > 0) marginStart = dp(6)
-                }
-                setOnClickListener { viewModel.scanProviderFare(card.provider) }
+        val orderedCards = cards.sortedBy { it.provider.ordinal }
+        val rows = if (orderedCards.size > 3) orderedCards.chunked(2) else listOf(orderedCards)
+        rows.forEachIndexed { rowIndex, rowCards ->
+            val scanRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(if (rowIndex == 0) 6 else 4) }
             }
-            scanRow.addView(btn)
+            rowCards.forEachIndexed { index, card ->
+                val btn = MaterialButton(
+                    this,
+                    null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle
+                ).apply {
+                    text = "Scan ${card.provider.displayName}"
+                    textSize = 11f
+                    isEnabled = card.isInstalled
+                    insetTop = 0
+                    insetBottom = 0
+                    minHeight = 0
+                    setPadding(dp(6), 0, dp(6), 0)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                        if (index > 0) marginStart = dp(6)
+                    }
+                    setOnClickListener { viewModel.scanProviderFare(card.provider) }
+                }
+                scanRow.addView(btn)
+            }
+            footer.addView(scanRow)
         }
-        footer.addView(scanRow)
         return footer
     }
 
@@ -708,6 +721,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         RideProvider.UBER -> getColor(R.color.uber_brand)
         RideProvider.OLA -> getColor(R.color.ola_brand)
         RideProvider.RAPIDO -> getColor(R.color.rapido_brand)
+        RideProvider.BHARAT_TAXI -> getColor(R.color.bharat_taxi_brand)
     }
 
     private fun shortCategoryLabel(category: RideCategory): String = when (category) {
@@ -733,6 +747,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 card.fareDisplay
             }
             itemBinding.tvEta.text = card.etaDisplay
+            itemBinding.tvEta.visibility = if (card.etaDisplay.isBlank()) View.GONE else View.VISIBLE
             itemBinding.tvBestBadge.visibility = if (card.isBestPrice) View.VISIBLE else View.GONE
 
             itemBinding.viewBrandDot.setBackgroundColor(providerBrandColor(card.provider))

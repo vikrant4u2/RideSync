@@ -10,6 +10,7 @@
         <package android:name="com.ubercab" />
         <package android:name="com.olacabs.customer" />
         <package android:name="com.rapido.passenger" />
+        <package android:name="in.mobility.bharatTaxi" />
 
         <intent>
             <action android:name="android.intent.action.VIEW" />

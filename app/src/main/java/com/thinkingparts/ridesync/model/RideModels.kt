@@ -19,6 +19,11 @@ enum class RideProvider(
         displayName = "Rapido",
         packageName = "com.rapido.passenger",
         brandColorHex = 0xFFF9C935
+    ),
+    BHARAT_TAXI(
+        displayName = "Bharat Taxi",
+        packageName = "in.mobility.bharatTaxi",
+        brandColorHex = 0xFF1D4ED8
     );
 
     companion object {

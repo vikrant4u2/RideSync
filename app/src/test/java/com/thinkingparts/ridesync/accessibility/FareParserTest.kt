@@ -103,4 +103,256 @@ class FareParserTest {
         assertEquals("₹278", results[RideCategory.MINI]?.fareText)
         assertEquals("₹363", results[RideCategory.SEDAN]?.fareText)
     }
+
+    @Test
+    fun `maps updated uber compose categories excluding parcels and rentals while resolving clickable parent`() {
+        val uberScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 10,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 11,
+                            isClickable = false,
+                            contentDescription = "selected,Premier XL,Fare ₹406.15,Discounted from ₹428.88,driver is 8 minutes away,estimated capacity 6"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 20,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 21,
+                            isClickable = false,
+                            contentDescription = "Go Sedan,Fare ₹516.83,driver is 9 minutes away,Affordable sedans"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 30,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 31,
+                            isClickable = false,
+                            contentDescription = "Uber Go AC,Fare ₹507.20,driver is 9 minutes away,Affordable compact rides"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 40,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 41,
+                            isClickable = false,
+                            contentDescription = "Auto,Fare ₹182.23,driver is 4 minutes away"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 50,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 51,
+                            isClickable = false,
+                            contentDescription = "Go Rentals,Fare ₹654.27,4 min away,Hire Hatchbacks by the hour"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 60,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 61,
+                            isClickable = false,
+                            contentDescription = "Premier Rentals,Fare ₹774.67,5 min away,Hire Sedans by the hour"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 70,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 71,
+                            isClickable = false,
+                            contentDescription = "Parcel Bike,Fare ₹19.79,driver is 8 minutes away,Send packages up to 20 kg"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 80,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 81,
+                            isClickable = false,
+                            contentDescription = "Scooty,Fare ₹92.34,driver is 6 minutes away,Comfortable 2 wheeler rides"
+                        )
+                    )
+                ),
+                UiNode(
+                    nodeId = 90,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 91,
+                            isClickable = false,
+                            contentDescription = "Parcel Scooter,Fare ₹60.61,driver is 8 minutes away,Send packages up to 25 kg"
+                        )
+                    )
+                )
+            )
+        )
+
+        val results = FareParser.findMultiCategoryFareOptions(
+            root = uberScreen,
+            provider = RideProvider.UBER,
+            targetCategories = RideCategory.entries
+        )
+
+        assertEquals(5, results.size)
+        assertEquals("₹92.34", results[RideCategory.BIKE]?.fareText)
+        assertEquals(80, results[RideCategory.BIKE]?.clickableNodeId)
+        assertEquals("₹182.23", results[RideCategory.AUTO]?.fareText)
+        assertEquals(40, results[RideCategory.AUTO]?.clickableNodeId)
+        assertEquals("₹507.20", results[RideCategory.MINI]?.fareText)
+        assertEquals(30, results[RideCategory.MINI]?.clickableNodeId)
+        assertEquals("₹516.83", results[RideCategory.SEDAN]?.fareText)
+        assertEquals(20, results[RideCategory.SEDAN]?.clickableNodeId)
+        assertEquals("₹406.15", results[RideCategory.SUV]?.fareText)
+        assertEquals(10, results[RideCategory.SUV]?.clickableNodeId)
+    }
+
+    @Test
+    fun `finds visible compose fare rows nested inside non-visible layout wrappers`() {
+        val wrappedTree = UiNode(
+            nodeId = 1,
+            isVisible = false,
+            children = listOf(
+                UiNode(
+                    nodeId = 2,
+                    isVisible = false,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 10,
+                            isClickable = true,
+                            isVisible = true,
+                            children = listOf(
+                                UiNode(
+                                    nodeId = 11,
+                                    isVisible = true,
+                                    contentDescription = "Bike,Fare ₹134.61,driver is 7 minutes away"
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val matches = FareParser.findCategoryFareOptions(wrappedTree, RideProvider.UBER, RideCategory.BIKE)
+        assertEquals(1, matches.size)
+        assertEquals("₹134.61", matches.first().fareText)
+        assertEquals(10, matches.first().clickableNodeId)
+    }
+
+    @Test
+    fun `does not match uber scooty description comfortable 2 wheeler rides as sedan`() {
+        val tree = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 10,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(
+                            nodeId = 11,
+                            contentDescription = "Scooty,Fare ₹142.93,driver is 6 minutes away,estimated capacity 1,Comfortable 2 wheeler rides"
+                        )
+                    )
+                )
+            )
+        )
+
+        assertEquals(0, FareParser.findCategoryFareOptions(tree, RideProvider.UBER, RideCategory.SEDAN).size)
+        assertEquals("₹142.93", FareParser.findCategoryFareOptions(tree, RideProvider.UBER, RideCategory.BIKE).first().fareText)
+    }
+
+    @Test
+    fun `never parses uber cash payment balance as a mini or category fare`() {
+        val paymentSheet = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(nodeId = 10, isClickable = true, text = "Uber Go AC · ₹267.21"),
+                UiNode(
+                    nodeId = 20,
+                    children = listOf(
+                        UiNode(nodeId = 21, text = "Uber Cash: ₹301.08 & UPI Scan and Pay", isClickable = true),
+                        UiNode(nodeId = 22, text = "Choose Uber Go", isClickable = true)
+                    )
+                )
+            )
+        )
+
+        val miniMatches = FareParser.findCategoryFareOptions(paymentSheet, RideProvider.UBER, RideCategory.MINI)
+        assertEquals(1, miniMatches.size)
+        assertEquals("₹267.21", miniMatches.first().fareText)
+    }
+
+    @Test
+    fun `parses bharat taxi choose a ride cards across auto mini sedan and suv`() {
+        val bharatTaxiScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 10,
+                    viewId = "choose_ride_card_auto",
+                    isClickable = true,
+                    contentDescription = "Auto, ₹ 245, capacity 3"
+                ),
+                UiNode(
+                    nodeId = 20,
+                    viewId = "choose_ride_card_cab_economy",
+                    isClickable = true,
+                    contentDescription = "Cab Economy, ₹ 287, capacity 4"
+                ),
+                UiNode(
+                    nodeId = 30,
+                    viewId = "choose_ride_card_cab_sedan",
+                    isClickable = true,
+                    contentDescription = "Cab Sedan, ₹ 299, capacity 4"
+                ),
+                UiNode(
+                    nodeId = 40,
+                    viewId = "choose_ride_card_cab_xl",
+                    isClickable = true,
+                    contentDescription = "Cab XL, ₹ 385, capacity 6"
+                )
+            )
+        )
+
+        val results = FareParser.findMultiCategoryFareOptions(
+            root = bharatTaxiScreen,
+            provider = RideProvider.BHARAT_TAXI,
+            targetCategories = listOf(
+                RideCategory.AUTO,
+                RideCategory.MINI,
+                RideCategory.SEDAN,
+                RideCategory.SUV
+            )
+        )
+
+        assertEquals(4, results.size)
+        assertEquals("₹245", results[RideCategory.AUTO]?.fareText)
+        assertEquals("₹287", results[RideCategory.MINI]?.fareText)
+        assertEquals("₹299", results[RideCategory.SEDAN]?.fareText)
+        assertEquals("₹385", results[RideCategory.SUV]?.fareText)
+    }
 }

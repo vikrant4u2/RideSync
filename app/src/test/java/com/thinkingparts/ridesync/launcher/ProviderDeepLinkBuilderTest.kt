@@ -48,4 +48,16 @@ class ProviderDeepLinkBuilderTest {
             ProviderDeepLinkBuilder.buildPlayStoreUri(RideProvider.RAPIDO)
         )
     }
+
+    @Test
+    fun `bharat taxi play store and primary uris target bharatTaxi package`() {
+        assertEquals(
+            "market://details?id=in.mobility.bharatTaxi",
+            ProviderDeepLinkBuilder.buildPlayStoreUri(RideProvider.BHARAT_TAXI)
+        )
+        assertEquals(
+            "https://bharattaxiapp.com/",
+            ProviderDeepLinkBuilder.buildPrimaryUri(RideProvider.BHARAT_TAXI, pickup, dropoff)
+        )
+    }
 }

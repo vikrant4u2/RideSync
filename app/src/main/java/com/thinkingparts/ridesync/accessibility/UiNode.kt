@@ -18,6 +18,7 @@ data class UiNode(
     val isEditable: Boolean = false,
     val isFocused: Boolean = false,
     val supportsSetText: Boolean = false,
+    val isScrollable: Boolean = false,
     val isVisible: Boolean = true,
     val boundsLeft: Int = 0,
     val boundsTop: Int = 0,
@@ -72,11 +73,11 @@ object ProviderUiProfiles {
             dropoffTriggerKeywords = listOf("where to", "enter destination", "search destination"),
             dropoffInputKeywords = listOf("where to", "destination", "drop-off", "dropoff"),
             categoryKeywords = mapOf(
-                RideCategory.BIKE to listOf("uber moto", "moto", "bike"),
+                RideCategory.BIKE to listOf("uber moto", "moto", "scooty", "uber bike", "bike"),
                 RideCategory.AUTO to listOf("uber auto", "auto"),
-                RideCategory.MINI to listOf("uber go", "ubergo", "go sedan", "mini"),
-                RideCategory.SEDAN to listOf("premier", "comfort", "sedan"),
-                RideCategory.SUV to listOf("uberxl", "uber xl", "suv", "xl")
+                RideCategory.MINI to listOf("uber go", "ubergo", "go priority", "go non-ac", "go non ac", "uber mini", "mini"),
+                RideCategory.SEDAN to listOf("go sedan", "premier ac", "premier sedan", "premier", "uber comfort", "sedan", "electric"),
+                RideCategory.SUV to listOf("uberxl", "uber xl", "premier xl", "suv", "xl")
             ),
             selectRideButtonKeywords = listOf("choose ", "select ", "request "),
             finalBookKeywords = listOf("confirm pickup", "confirm uber", "confirm & request", "book now")
@@ -121,6 +122,31 @@ object ProviderUiProfiles {
             ),
             selectRideButtonKeywords = listOf("book ", "select ", "proceed"),
             finalBookKeywords = listOf("confirm booking", "book ride", "confirm pickup", "book now")
+        ),
+        RideProvider.BHARAT_TAXI to Profile(
+            provider = RideProvider.BHARAT_TAXI,
+            dropoffTriggerKeywords = listOf(
+                "where would you like to go",
+                "where are you going",
+                "select destination",
+                "enter destination"
+            ),
+            dropoffInputKeywords = listOf(
+                "where are you going",
+                "select destination",
+                "add stop",
+                "destination",
+                "drop"
+            ),
+            categoryKeywords = mapOf(
+                RideCategory.BIKE to listOf("bike taxi", "bike", "scooty", "moto"),
+                RideCategory.AUTO to listOf("auto", "auto priority", "spot auto"),
+                RideCategory.MINI to listOf("cab economy", "mini", "hatchback", "spot cab", "cab priority"),
+                RideCategory.SEDAN to listOf("cab sedan", "sedan", "prime sedan"),
+                RideCategory.SUV to listOf("cab xl", "suv", "xl")
+            ),
+            selectRideButtonKeywords = listOf("book ride", "choose ", "continue"),
+            finalBookKeywords = listOf("book ride", "confirm booking", "confirm ride", "book now")
         )
     )
 

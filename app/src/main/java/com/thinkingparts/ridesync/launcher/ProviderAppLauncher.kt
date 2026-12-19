@@ -46,8 +46,8 @@ class ProviderAppLauncher(private val context: Context) {
             return openPlayStore(provider)
         }
 
-        // For Rapido, launch directly via package launcher because custom URI schemes can be inconsistent.
-        if (provider != RideProvider.RAPIDO) {
+        // For Rapido and Bharat Taxi, launch directly via package launcher because custom URI schemes can be inconsistent.
+        if (provider != RideProvider.RAPIDO && provider != RideProvider.BHARAT_TAXI) {
             val primaryUri = ProviderDeepLinkBuilder.buildPrimaryUri(provider, pickup, dropoff)
             if (tryStartTargetedUri(primaryUri, provider.packageName)) {
                 return LaunchResult.LaunchedApp(provider, viaDeepLink = true)

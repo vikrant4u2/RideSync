@@ -11,11 +11,12 @@ class BatchScanPlannerTest {
         val installed = mapOf(
             RideProvider.UBER to true,
             RideProvider.OLA to false,
-            RideProvider.RAPIDO to true
+            RideProvider.RAPIDO to true,
+            RideProvider.BHARAT_TAXI to true
         )
 
         assertEquals(
-            listOf(RideProvider.UBER, RideProvider.RAPIDO),
+            listOf(RideProvider.UBER, RideProvider.RAPIDO, RideProvider.BHARAT_TAXI),
             BatchScanPlanner.buildQueue(installed)
         )
     }

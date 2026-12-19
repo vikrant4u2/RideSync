@@ -46,6 +46,7 @@ class RideAccessibilityService : AccessibilityService() {
         }
         AutomationStateRepository.setServiceConnected(true)
         AutomationStateRepository.registerEngineHandler { request ->
+            Log.d("RideAccessibility", "registerEngineHandler req=${request?.provider} cats=${request?.targetCategories}")
             mainHandler.removeCallbacks(recheckRunnable)
             gestureInFlight = false
             activeRequest = request
@@ -103,6 +104,9 @@ class RideAccessibilityService : AccessibilityService() {
             root = snapshot,
             timeoutMillis = request.timeoutMillis
         )
+        if (command !is AutomationCommand.NoOp && command !is AutomationCommand.UpdateStatus) {
+            Log.d("RideAccessibility", "pkg=$activePackage cmd=${command::class.simpleName}")
+        }
 
         mainHandler.removeCallbacks(recheckRunnable)
         executeCommand(command, request)
@@ -172,6 +176,39 @@ class RideAccessibilityService : AccessibilityService() {
                 }
             }
 
+            is AutomationCommand.ScrollForward -> {
+                val rawNode = nodeRegistry[command.nodeId]
+                val snapshot = snapshotRegistry[command.nodeId]
+                val scrolledByAction = if (rawNode?.isScrollable == true) {
+                    rawNode.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                } else {
+                    false
+                }
+                Log.d("RideAccessibility", "ScrollForward(${command.reason}) action=$scrolledByAction")
+                if (scrolledByAction) {
+                    engine.reportCommandOutcome(command, true)
+                    AutomationStateRepository.updatePhase(
+                        phase = AutomationPhase.SCANNING_FARES,
+                        provider = request.provider,
+                        message = command.reason
+                    )
+                    return
+                }
+
+                val swiped = dispatchSwipeUpGesture(snapshot) { gestureSucceeded ->
+                    Log.d("RideAccessibility", "ScrollForward swipe=$gestureSucceeded")
+                    engine.reportCommandOutcome(command, gestureSucceeded)
+                    AutomationStateRepository.updatePhase(
+                        phase = AutomationPhase.SCANNING_FARES,
+                        provider = request.provider,
+                        message = command.reason
+                    )
+                }
+                if (!swiped) {
+                    engine.reportCommandOutcome(command, false)
+                }
+            }
+
             is AutomationCommand.SetText -> {
                 val target = nodeRegistry[command.nodeId]
                 val snapshot = snapshotRegistry[command.nodeId]
@@ -219,6 +256,7 @@ class RideAccessibilityService : AccessibilityService() {
             }
 
             is AutomationCommand.PauseForUserConfirmation -> {
+                Log.d("RideAccessibility", "PauseForUserConfirmation quotes=${command.quotes.map { "${it.category}:${it.fareText}" }}")
                 AutomationStateRepository.recordQuotes(command.quotes)
                 activeRequest = null
                 AutomationStateRepository.updatePhase(
@@ -284,6 +322,7 @@ class RideAccessibilityService : AccessibilityService() {
             isEditable = info.isEditable,
             isFocused = info.isFocused,
             supportsSetText = supportsSetText,
+            isScrollable = info.isScrollable,
             isVisible = info.isVisibleToUser,
             boundsLeft = rect.left,
             boundsTop = rect.top,
@@ -359,6 +398,45 @@ class RideAccessibilityService : AccessibilityService() {
 
         val path = Path().apply { moveTo(x, y) }
         val stroke = GestureDescription.StrokeDescription(path, 0L, 45L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        gestureInFlight = true
+        gestureStartedAtMillis = System.currentTimeMillis()
+        val dispatched = dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    gestureInFlight = false
+                    onResult(true)
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    gestureInFlight = false
+                    onResult(false)
+                }
+            },
+            null
+        )
+        if (!dispatched) {
+            gestureInFlight = false
+        }
+        return dispatched
+    }
+
+    private fun dispatchSwipeUpGesture(node: UiNode?, onResult: (Boolean) -> Unit): Boolean {
+        if (gestureInFlight && System.currentTimeMillis() - gestureStartedAtMillis < 2_500L) {
+            return false
+        }
+        val target = node ?: return false
+        val startX = if (target.hasBounds) target.centerX.toFloat() else 540f
+        val startY = if (target.hasBounds) (target.boundsBottom - (target.boundsBottom - target.boundsTop) * 0.14f) else 1700f
+        val endY = if (target.hasBounds) (target.boundsTop + (target.boundsBottom - target.boundsTop) * 0.14f).coerceAtLeast(250f) else 700f
+        if (startY <= endY) return false
+
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(startX, endY)
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, 320L)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
         gestureInFlight = true
         gestureStartedAtMillis = System.currentTimeMillis()

@@ -9,7 +9,8 @@ data class ParsedFareOption(
     val fareText: String,
     val fareAmountInr: Double?,
     val etaText: String?,
-    val clickableNodeId: Int
+    val clickableNodeId: Int,
+    val keywordPriority: Int = 0
 )
 
 /**
@@ -38,6 +39,15 @@ object FareParser {
     fun extractEtaText(text: String): String? =
         etaRegex.find(text)?.groupValues?.getOrNull(1)?.trim()
 
+    private val nonPassengerKeywords = listOf(
+        "parcel", "send package", "send parcel", "rental", "by the hour", "courier", "intercity",
+        "uber cash", "upi", "scan and pay", "credits applied", "cashback", "offer expires"
+    )
+
+    private val xlOrSuvTokenRegex = Regex("""\b(?:xl|suv|uberxl)\b""")
+    private val sedanTokenRegex = Regex("""\bsedan\b""")
+    private val twoWheelerTokens = listOf("2 wheeler", "2-wheeler", "two wheeler", "scooty", "moto")
+
     /**
      * Walks the UI tree and looks for container/row nodes that mention a ride category
      * together with a fare price.
@@ -54,42 +64,62 @@ object FareParser {
         val matches = mutableListOf<Pair<Int, ParsedFareOption>>()
         val seenNodeIds = mutableSetOf<Int>()
 
-        fun visit(node: UiNode) {
-            if (!node.isVisible) return
+        fun visit(node: UiNode, inheritedClickableId: Int?) {
+            val currentClickableId = if (node.isVisible && node.isClickable) node.nodeId else inheritedClickableId
 
-            val subtree = node.subtreeText()
-            val normalized = subtree.lowercase()
-            val matchedIndex = keywords.indexOfFirst { normalized.contains(it) }
-            val matchedKeyword = keywords.getOrNull(matchedIndex)
-            val fareText = extractFareText(subtree)
+            if (node.isVisible) {
+                val subtree = node.subtreeText()
+                val normalized = subtree.lowercase()
+                val matchedIndex = keywords.indexOfFirst { normalized.contains(it) }
+                val matchedKeyword = keywords.getOrNull(matchedIndex)
+                val fareText = extractFareText(subtree)
 
-            // Prefer reasonably bounded row containers rather than the entire screen root.
-            if (matchedKeyword != null && fareText != null && node.children.size <= 12) {
-                val hasSubMatch = node.children.any { child ->
-                    val childNorm = child.subtreeText().lowercase()
-                    keywords.any { childNorm.contains(it) } && extractFareText(child.subtreeText()) != null
-                }
-                if (!hasSubMatch && seenNodeIds.add(node.nodeId)) {
-                    val clickableId = findBestClickableNodeId(node)
-                    matches.add(
-                        matchedIndex to ParsedFareOption(
-                            category = targetCategory,
-                            matchedLabel = matchedKeyword.replaceFirstChar { it.uppercase() },
-                            fareText = fareText,
-                            fareAmountInr = extractFareAmount(fareText),
-                            etaText = extractEtaText(subtree),
-                            clickableNodeId = clickableId
+                // Prefer reasonably bounded row containers rather than the entire screen root.
+                if (matchedKeyword != null && fareText != null && node.children.size <= 12) {
+                    val hasSubMatch = node.children.any { child ->
+                        val childNorm = child.subtreeText().lowercase()
+                        keywords.any { childNorm.contains(it) } && extractFareText(child.subtreeText()) != null
+                    }
+                    if (!hasSubMatch &&
+                        !isDisqualifiedRow(normalized, targetCategory) &&
+                        seenNodeIds.add(node.nodeId)
+                    ) {
+                        val clickableId = findBestClickableNodeId(node, inheritedClickableId)
+                        matches.add(
+                            matchedIndex to ParsedFareOption(
+                                category = targetCategory,
+                                matchedLabel = matchedKeyword.replaceFirstChar { it.uppercase() },
+                                fareText = fareText,
+                                fareAmountInr = extractFareAmount(fareText),
+                                etaText = extractEtaText(subtree),
+                                clickableNodeId = clickableId,
+                                keywordPriority = matchedIndex
+                            )
                         )
-                    )
-                    return
+                        return
+                    }
                 }
             }
 
-            node.children.forEach { visit(it) }
+            node.children.forEach { visit(it, currentClickableId) }
         }
 
-        visit(root)
+        visit(root, null)
         return matches.sortedBy { it.first }.map { it.second }
+    }
+
+    private fun isDisqualifiedRow(normalizedText: String, targetCategory: RideCategory): Boolean {
+        if (nonPassengerKeywords.any { normalizedText.contains(it) }) return true
+        if (targetCategory != RideCategory.BIKE && twoWheelerTokens.any { normalizedText.contains(it) }) {
+            return true
+        }
+        if (targetCategory != RideCategory.SUV && xlOrSuvTokenRegex.containsMatchIn(normalizedText)) {
+            return true
+        }
+        if (targetCategory == RideCategory.MINI && sedanTokenRegex.containsMatchIn(normalizedText)) {
+            return true
+        }
+        return false
     }
 
     fun findMultiCategoryFareOptions(
@@ -104,8 +134,10 @@ object FareParser {
         }.toMap()
     }
 
-    private fun findBestClickableNodeId(node: UiNode): Int {
+    private fun findBestClickableNodeId(node: UiNode, inheritedClickableId: Int?): Int {
         if (node.isClickable) return node.nodeId
-        return node.flatten().firstOrNull { it.isClickable }?.nodeId ?: node.nodeId
+        return node.flatten().firstOrNull { it.isClickable }?.nodeId
+            ?: inheritedClickableId
+            ?: node.nodeId
     }
 }

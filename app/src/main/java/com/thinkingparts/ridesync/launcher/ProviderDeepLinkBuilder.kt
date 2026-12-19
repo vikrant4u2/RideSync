@@ -19,6 +19,7 @@ object ProviderDeepLinkBuilder {
             RideProvider.UBER -> buildUberUniversalLink(pickup, dropoff)
             RideProvider.OLA -> buildOlaDeepLink(pickup, dropoff)
             RideProvider.RAPIDO -> "rapido://"
+            RideProvider.BHARAT_TAXI -> "https://bharattaxiapp.com/"
         }
     }
 
@@ -31,6 +32,7 @@ object ProviderDeepLinkBuilder {
             RideProvider.UBER -> buildUberAppSchemeLink(pickup, dropoff)
             RideProvider.OLA -> buildOlaWebFallback(pickup, dropoff)
             RideProvider.RAPIDO -> null
+            RideProvider.BHARAT_TAXI -> null
         }
     }
 
