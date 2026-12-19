@@ -479,7 +479,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ACCESSIBILITY_REQUIRED
     }
 
-    fun scanAllApps(): ScanAllStartStatus {
+    fun checkScanAllPrerequisites(): ScanAllStartStatus {
         val pickup = _pickup.value
         val dropoff = _dropoff.value
         if (pickup == null || dropoff == null) {
@@ -501,6 +501,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!accessibilityActive) {
             return ScanAllStartStatus.ACCESSIBILITY_REQUIRED
         }
+
+        return ScanAllStartStatus.STARTED
+    }
+
+    fun scanAllApps(): ScanAllStartStatus {
+        val prereq = checkScanAllPrerequisites()
+        if (prereq != ScanAllStartStatus.STARTED) return prereq
+
+        val pickup = _pickup.value ?: return ScanAllStartStatus.MISSING_ROUTE
+        val dropoff = _dropoff.value ?: return ScanAllStartStatus.MISSING_ROUTE
+        val queue = BatchScanPlanner.buildQueue(_installedMap.value)
 
         batchScanJob?.cancel()
         val category = _category.value

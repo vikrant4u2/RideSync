@@ -33,6 +33,10 @@ val admobBannerAdUnitId = localProperties.getProperty("ADMOB_BANNER_AD_UNIT_ID")
     ?: System.getenv("ADMOB_BANNER_AD_UNIT_ID")
     ?: "ca-app-pub-3940256099942544/9214589741"
 
+val admobInterstitialAdUnitId = localProperties.getProperty("ADMOB_INTERSTITIAL_AD_UNIT_ID")
+    ?: System.getenv("ADMOB_INTERSTITIAL_AD_UNIT_ID")
+    ?: "ca-app-pub-3940256099942544/1033173712"
+
 android {
     namespace = "com.thinkingparts.ridesync"
     compileSdk = 35
@@ -50,6 +54,7 @@ android {
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
         buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
         buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$admobBannerAdUnitId\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL_AD_UNIT_ID", "\"$admobInterstitialAdUnitId\"")
     }
 
     signingConfigs {

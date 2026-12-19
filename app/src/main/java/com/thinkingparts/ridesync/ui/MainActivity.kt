@@ -36,11 +36,15 @@ import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
@@ -90,6 +94,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private var googleMap: GoogleMap? = null
     private var bannerAdView: AdView? = null
+    private var scanAllInterstitialAd: InterstitialAd? = null
+    private var isLoadingInterstitialAd = false
     private var mapTopPaddingPx: Int = 0
     private var mapBottomPaddingPx: Int = 0
     private var navBarBottomInsetPx: Int = 0
@@ -170,6 +176,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         setupControls()
         setupBottomBannerAd()
+        loadScanAllInterstitialAd()
         observeUiState()
 
         if (savedInstanceState == null) {
@@ -192,6 +199,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     override fun onDestroy() {
         bannerAdView?.destroy()
         bannerAdView = null
+        scanAllInterstitialAd?.fullScreenContentCallback = null
+        scanAllInterstitialAd = null
         super.onDestroy()
     }
 
@@ -301,17 +310,23 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 viewModel.stopAutomation()
                 return@setOnClickListener
             }
-            if (viewModel.scanAllApps() == MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED) {
-                MaterialAlertDialogBuilder(this)
-                    .setTitle("Enable RideSync Automation")
-                    .setMessage(
-                        "Scanning Uber, Ola, and Rapido automatically requires RideSync Ride Automation in Android Accessibility Settings."
-                    )
-                    .setPositiveButton("Open Settings") { _, _ ->
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
+            when (viewModel.checkScanAllPrerequisites()) {
+                MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED -> {
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle("Enable RideSync Automation")
+                        .setMessage(
+                            "Scanning Uber, Ola, Rapido, and Bharat Taxi automatically requires RideSync Ride Automation in Android Accessibility Settings."
+                        )
+                        .setPositiveButton("Open Settings") { _, _ ->
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+                MainViewModel.ScanAllStartStatus.STARTED -> {
+                    showScanAllInterstitialThenStart()
+                }
+                else -> Unit
             }
         }
 
@@ -1352,6 +1367,58 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             bannerAdView = adView
             adView.loadAd(AdRequest.Builder().build())
         }
+    }
+
+    private fun loadScanAllInterstitialAd() {
+        if (isLoadingInterstitialAd || scanAllInterstitialAd != null) return
+        isLoadingInterstitialAd = true
+        InterstitialAd.load(
+            this,
+            BuildConfig.ADMOB_INTERSTITIAL_AD_UNIT_ID,
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    isLoadingInterstitialAd = false
+                    if (isFinishing || isDestroyed) return
+                    scanAllInterstitialAd = ad
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    isLoadingInterstitialAd = false
+                    scanAllInterstitialAd = null
+                    Log.w("RideSyncAds", "Interstitial load failed (${error.code}): ${error.message}")
+                }
+            }
+        )
+    }
+
+    private fun showScanAllInterstitialThenStart() {
+        val ad = scanAllInterstitialAd
+        if (ad == null) {
+            viewModel.scanAllApps()
+            loadScanAllInterstitialAd()
+            return
+        }
+        scanAllInterstitialAd = null
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                ad.fullScreenContentCallback = null
+                if (!isFinishing && !isDestroyed) {
+                    loadScanAllInterstitialAd()
+                    viewModel.scanAllApps()
+                }
+            }
+
+            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                ad.fullScreenContentCallback = null
+                Log.w("RideSyncAds", "Interstitial show failed (${adError.code}): ${adError.message}")
+                if (!isFinishing && !isDestroyed) {
+                    loadScanAllInterstitialAd()
+                    viewModel.scanAllApps()
+                }
+            }
+        }
+        ad.show(this)
     }
 
     private fun updateMapViewportPadding() {
