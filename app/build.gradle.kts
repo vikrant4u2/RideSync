@@ -39,13 +39,13 @@ val admobInterstitialAdUnitId = localProperties.getProperty("ADMOB_INTERSTITIAL_
 
 android {
     namespace = "com.thinkingparts.ridesync"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.thinkingparts.ridesync"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 4
+        targetSdk = 36
+        versionCode = 5
         versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
