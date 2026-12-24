@@ -175,12 +175,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.tvAppVersion.text = getString(R.string.app_version_format, BuildConfig.VERSION_NAME)
 
         setupControls()
-        setupBottomBannerAd()
-        loadScanAllInterstitialAd()
+        loadAdsAfterSdkInit()
         observeUiState()
 
         if (savedInstanceState == null) {
-            ensureLocationEnabled(LocationAction.LAUNCH_AUTO_FILL_SAVED)
+            binding.root.post {
+                if (!isFinishing && !isDestroyed) {
+                    ensureLocationEnabled(LocationAction.LAUNCH_AUTO_FILL_SAVED)
+                }
+            }
         }
     }
 
@@ -1343,9 +1346,19 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
+    private fun loadAdsAfterSdkInit() {
+        lifecycleScope.launch {
+            RideSyncApp.awaitAdsInitialized()
+            if (isFinishing || isDestroyed) return@launch
+            setupBottomBannerAd()
+            loadScanAllInterstitialAd()
+        }
+    }
+
     private fun setupBottomBannerAd() {
+        if (!RideSyncApp.isAdsInitialized() || bannerAdView != null) return
         binding.adBannerContainer.post {
-            if (isFinishing || isDestroyed) return@post
+            if (isFinishing || isDestroyed || bannerAdView != null) return@post
             val density = resources.displayMetrics.density
             val containerWidthPx = binding.adBannerContainer.width
                 .takeIf { it > 0 }
@@ -1376,7 +1389,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun loadScanAllInterstitialAd() {
-        if (isLoadingInterstitialAd || scanAllInterstitialAd != null) return
+        if (!RideSyncApp.isAdsInitialized() || isLoadingInterstitialAd || scanAllInterstitialAd != null) return
         isLoadingInterstitialAd = true
         InterstitialAd.load(
             this,

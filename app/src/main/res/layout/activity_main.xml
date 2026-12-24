@@ -81,11 +81,9 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCurrentLocation"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="8dp"
+                            android:layout_height="wrap_content"
                             android:text="@string/use_current_location"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -116,11 +114,9 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSwap"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
-                            android:layout_height="32dp"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="8dp"
+                            android:layout_height="wrap_content"
                             android:text="Swap"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -149,29 +145,17 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnAdjustPins"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="4dp"
                             android:text="Adjust Pin"
                             android:textSize="12sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRecentLocations"
-                            style="@style/Widget.Material3.Button.TextButton"
+                            style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="4dp"
                             android:text="Saved (0)"
                             android:textSize="12sp"
                             android:visibility="gone" />
@@ -230,11 +214,9 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTogglePinTarget"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.RideSync.Button.Compact.Tonal"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="10dp"
+                    android:layout_height="wrap_content"
                     android:text="Pickup"
                     android:textSize="11sp" />
 
@@ -252,20 +234,17 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCancelPin"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.RideSync.Button.Compact.Text"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
+                    android:layout_height="wrap_content"
                     android:text="Cancel"
                     android:textSize="11sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnConfirmPin"
+                    style="@style/Widget.RideSync.Button.Compact.Filled"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="10dp"
+                    android:layout_height="wrap_content"
                     android:text="Set Pin"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -340,15 +319,10 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnStopAutomation"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            style="@style/Widget.RideSync.Button.Compact.Outlined"
                             android:layout_width="wrap_content"
-                            android:layout_height="30dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingHorizontal="8dp"
                             android:text="@string/stop_automation"
                             android:textSize="11sp"
                             android:visibility="gone" />
@@ -395,21 +369,17 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnAccessibilitySettings"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.RideSync.Button.Compact.Tonal"
                                 android:layout_width="wrap_content"
-                                android:layout_height="34dp"
-                                android:minWidth="0dp"
-                                android:paddingHorizontal="10dp"
+                                android:layout_height="wrap_content"
                                 android:text="@string/enable_accessibility"
                                 android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnLogs"
-                                style="@style/Widget.Material3.Button.TextButton"
+                                style="@style/Widget.RideSync.Button.Compact.Text"
                                 android:layout_width="wrap_content"
-                                android:layout_height="34dp"
-                                android:minWidth="0dp"
-                                android:paddingHorizontal="8dp"
+                                android:layout_height="wrap_content"
                                 android:text="@string/view_logs"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -488,13 +458,11 @@
             <!-- Single CTA to Scan All Installed Ride Apps -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnScanAll"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.RideSync.Button.Compact.Tonal"
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minHeight="0dp"
+                android:paddingVertical="9dp"
                 android:text="Scan All Apps"
                 android:textSize="13sp"
                 android:textStyle="bold" />
