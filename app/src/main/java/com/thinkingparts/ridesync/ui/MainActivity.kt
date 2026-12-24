@@ -296,7 +296,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         binding.btnAccessibilitySettings.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            if (viewModel.uiState.value.isAccessibilityEnabled) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } else {
+                showAccessibilityDisclosureDialog()
+            }
         }
 
         binding.btnStopAutomation.setOnClickListener {
@@ -312,16 +316,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
             when (viewModel.checkScanAllPrerequisites()) {
                 MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED -> {
-                    MaterialAlertDialogBuilder(this)
-                        .setTitle("Enable RideSync Automation")
-                        .setMessage(
-                            "Scanning Uber, Ola, Rapido, and Bharat Taxi automatically requires RideSync Ride Automation in Android Accessibility Settings."
-                        )
-                        .setPositiveButton("Open Settings") { _, _ ->
-                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        }
-                        .setNegativeButton("Cancel", null)
-                        .show()
+                    showAccessibilityDisclosureDialog()
                 }
                 MainViewModel.ScanAllStartStatus.STARTED -> {
                     showScanAllInterstitialThenStart()
@@ -1147,6 +1142,17 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             LocationAction.FETCH_EXACT_GPS -> viewModel.fetchCurrentLocationAsPickup()
             LocationAction.NONE -> Unit
         }
+    }
+
+    private fun showAccessibilityDisclosureDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.accessibility_disclosure_title)
+            .setMessage(R.string.accessibility_disclosure_message)
+            .setPositiveButton(R.string.agree_open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNegativeButton(R.string.decline, null)
+            .show()
     }
 
     private fun showLocationSettingsFallbackDialog() {

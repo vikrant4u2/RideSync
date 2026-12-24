@@ -15,6 +15,10 @@
     <string name="open_settings">Open Settings</string>
     <string name="enable_accessibility">Enable Automation</string>
     <string name="accessibility_active">Automation Active</string>
+    <string name="accessibility_disclosure_title">Accessibility Service Disclosure</string>
+    <string name="accessibility_disclosure_message">RideSync uses Android\'s AccessibilityService API (\"RideSync Ride Automation\") only when you start a scan or booking from RideSync.\n\nWhat it accesses on your device:\n• Visible route inputs, ride categories, fares, and ETAs inside Uber, Ola, Rapido, and Bharat Taxi so RideSync can compare quotes and pre-select your chosen ride option.\n\nHow it handles data:\n• All automation runs locally on your device. No screen contents, credentials, messages, or personal data are collected or sent off your device.\n• You can still launch ride apps manually without enabling this, or turn it off anytime in Android Accessibility Settings.</string>
+    <string name="agree_open_settings">Agree &amp; Open Settings</string>
+    <string name="decline">Decline</string>
     <string name="auto_confirm_label">Auto-Confirm Booking</string>
     <string name="view_logs">Logs</string>
     <string name="stop_automation">Stop</string>
