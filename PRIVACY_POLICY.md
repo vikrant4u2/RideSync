@@ -1,0 +1,39 @@
+# Privacy Policy for RideSync
+
+**Effective Date:** December 24, 2026  
+**Developer:** ThinkingParts (`support@thinkingparts.com`)  
+**App Package:** `com.thinkingparts.ridesync`
+
+RideSync is an Android ride-booking comparison utility that helps you compare fares and launch Uber, Ola, Rapido, and Bharat Taxi from one screen.
+
+## 1. Information We Access and How It Is Used
+
+### Location Data
+- RideSync accesses approximate and precise device location (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`) only when you grant permission in order to detect your current pickup location, center the map, reverse-geocode map pins, and compute estimated route distance.
+- Coordinates and selected pickup/dropoff addresses are sent to **Google Maps SDK for Android** and **Google Places API** to display map tiles, search places, and resolve addresses, and are passed locally to whichever third-party ride app you choose to launch or scan.
+
+### Accessibility Service (`RideAccessibilityService`)
+- RideSync includes an optional Android Accessibility Service (**RideSync Ride Automation**) that you explicitly enable in Android Settings.
+- When you trigger a fare scan or booking handoff, `RideAccessibilityService` reads visible UI elements inside supported third-party ride apps (Uber, Ola, Rapido, Bharat Taxi) solely on your device to enter your selected pickup/dropoff locations, choose your selected vehicle category, and extract displayed fare and ETA values back into RideSync.
+- **No screen contents, personal messages, passwords, payment details, or accessibility logs are transmitted to ThinkingParts servers.** Accessibility event logs are kept temporarily in memory on your device for troubleshooting via the in-app **Logs** dialog.
+
+### Advertising & Analytics Identifiers
+- RideSync uses **Google Mobile Ads (AdMob)** to display banner and interstitial ads.
+- Google Mobile Ads may collect device identifiers (including the Android Advertising ID / `AD_ID`), IP address, app interaction events, and diagnostic information in accordance with Google's Privacy Policy (`https://policies.google.com/privacy`) to deliver, measure, and prevent fraud in advertisements.
+
+### Local Storage
+- Your saved places, custom place labels (`Home`, `Work`, etc.), and last selected ride categories are stored locally on your device using Android `SharedPreferences` and can be deleted anytime inside the app.
+
+## 2. Data Sharing and Sale
+- ThinkingParts does **not** operate user accounts, does **not** collect ride history on external servers, and does **not** sell your personal data.
+- Data processed by third-party SDKs (Google Maps Platform, Google Mobile Ads) and third-party ride apps (Uber, Ola, Rapido, Bharat Taxi) is governed by their respective privacy policies.
+
+## 3. Data Retention & Deletion
+- You can clear saved places anytime using the **Saved** places dialog in RideSync or by clearing app data / uninstalling the app.
+- You can disable **RideSync Ride Automation** anytime in **Android Settings → Accessibility** and revoke location permissions in **Android App Settings**.
+
+## 4. Children's Privacy
+- RideSync is intended for users aged 18 and older and is not directed to children.
+
+## 5. Contact Us
+If you have questions about this Privacy Policy, contact us at **support@thinkingparts.com**.

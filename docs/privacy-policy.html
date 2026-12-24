@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RideSync — Privacy Policy</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 0 20px 60px;
+      line-height: 1.65;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    main {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 28px 32px;
+    }
+    h1 { margin-top: 0; color: #0f52ba; font-size: 1.8rem; }
+    h2 { margin-top: 1.6rem; color: #0f172a; font-size: 1.2rem; }
+    h3 { margin-top: 1.1rem; color: #1e293b; font-size: 1.02rem; }
+    .meta { color: #475569; font-size: 0.92rem; margin-bottom: 1.5rem; }
+    ul { padding-left: 1.25rem; }
+    a { color: #0f52ba; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy for RideSync</h1>
+    <p class="meta">
+      <strong>Effective Date:</strong> December 24, 2026<br />
+      <strong>Developer:</strong> ThinkingParts (<a href="mailto:support@thinkingparts.com">support@thinkingparts.com</a>)<br />
+      <strong>App Package:</strong> <code>com.thinkingparts.ridesync</code>
+    </p>
+    <p>
+      RideSync is an Android ride-booking comparison utility that helps you compare fares and launch Uber, Ola, Rapido, and Bharat Taxi from one screen.
+    </p>
+
+    <h2>1. Information We Access and How It Is Used</h2>
+    <h3>Location Data</h3>
+    <ul>
+      <li>RideSync accesses approximate and precise device location (<code>ACCESS_COARSE_LOCATION</code>, <code>ACCESS_FINE_LOCATION</code>) only when permitted to detect your pickup location, center the map, reverse-geocode map pins, and estimate route distance.</li>
+      <li>Selected coordinates and addresses are processed via <strong>Google Maps SDK for Android</strong> and <strong>Google Places API</strong>, and forwarded locally to the ride app you choose to launch or scan.</li>
+    </ul>
+
+    <h3>Accessibility Service (<code>RideAccessibilityService</code>)</h3>
+    <ul>
+      <li>RideSync includes an optional Android Accessibility Service (<strong>RideSync Ride Automation</strong>) that you explicitly enable in Android Settings.</li>
+      <li>When you initiate a fare scan or booking handoff, <code>RideAccessibilityService</code> interacts locally on your device with supported ride apps (Uber, Ola, Rapido, Bharat Taxi) only to enter your chosen pickup/dropoff route, select your chosen ride category, and extract live fare and ETA quotes back into RideSync.</li>
+      <li>No screen content, credentials, messages, payment details, or accessibility logs are sent to ThinkingParts servers.</li>
+    </ul>
+
+    <h3>Advertising &amp; Identifiers</h3>
+    <ul>
+      <li>RideSync displays banner and interstitial ads via <strong>Google Mobile Ads (AdMob)</strong>.</li>
+      <li>Google Mobile Ads may collect device identifiers (including Android Advertising ID / <code>AD_ID</code>), IP address, ad interaction events, and diagnostics under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</li>
+    </ul>
+
+    <h3>Local Storage</h3>
+    <ul>
+      <li>Saved locations, custom place labels (such as Home or Work), and ride category preferences are stored locally on your device via Android <code>SharedPreferences</code>.</li>
+    </ul>
+
+    <h2>2. Data Sharing and Sale</h2>
+    <p>
+      ThinkingParts does not require account registration, does not maintain external user databases, and does not sell your personal data. Third-party SDKs (Google Maps Platform, Google Mobile Ads) and third-party ride apps operate under their respective privacy policies.
+    </p>
+
+    <h2>3. Data Retention &amp; Control</h2>
+    <ul>
+      <li>Delete saved places anytime in the in-app <strong>Saved</strong> dialog or by uninstalling / clearing app storage.</li>
+      <li>Revoke location permissions in Android App Settings or turn off <strong>RideSync Ride Automation</strong> in Android Accessibility Settings at any time.</li>
+    </ul>
+
+    <h2>4. Children's Privacy</h2>
+    <p>RideSync is intended for users aged 18 and older and is not directed to children.</p>
+
+    <h2>5. Contact Us</h2>
+    <p>For privacy questions, contact <a href="mailto:support@thinkingparts.com">support@thinkingparts.com</a>.</p>
+  </main>
+</body>
+</html>
