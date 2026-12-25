@@ -84,6 +84,7 @@ import com.thinkingparts.ridesync.databinding.DialogScanAppsBinding
 import com.thinkingparts.ridesync.databinding.ItemProviderCardBinding
 import com.thinkingparts.ridesync.databinding.ItemSavedLocationBinding
 import com.thinkingparts.ridesync.databinding.ItemScanAppOptionBinding
+import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
@@ -192,6 +193,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         setupControls()
         loadAdsAfterSdkInit()
         observeUiState()
+        handleDropoffShortcutIntent(intent)
 
         if (savedInstanceState == null) {
             binding.root.post {
@@ -200,6 +202,22 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDropoffShortcutIntent(intent)
+    }
+
+    private fun handleDropoffShortcutIntent(shortcutIntent: Intent?) {
+        val dropoff = LabeledPlaceShortcutManager.extractDropoff(shortcutIntent) ?: return
+        shortcutIntent?.removeExtra(LabeledPlaceShortcutManager.EXTRA_DROPOFF_PAYLOAD)
+        if (isPinAdjustMode) {
+            exitPinAdjustMode()
+        }
+        viewModel.setDropoff(dropoff)
+        Toast.makeText(this, "Dropoff set to ${dropoff.displayTitle()}", Toast.LENGTH_SHORT).show()
     }
 
     override fun onResume() {

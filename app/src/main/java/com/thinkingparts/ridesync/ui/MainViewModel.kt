@@ -11,6 +11,7 @@ import com.thinkingparts.ridesync.accessibility.AutomationStateRepository
 import com.thinkingparts.ridesync.accessibility.RideAccessibilityService
 import com.thinkingparts.ridesync.launcher.LaunchResult
 import com.thinkingparts.ridesync.launcher.ProviderAppLauncher
+import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationHelper
 import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.location.LocationStorage
@@ -339,7 +340,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val resolved = locationStorage.resolveWithSavedLabel(point)
         _pickup.value = resolved
         locationStorage.saveLastPickup(resolved)
-        _recentLocations.value = locationStorage.addRecentLocation(resolved)
+        applyRecentLocations(locationStorage.addRecentLocation(resolved))
         _bannerMessage.value = null
     }
 
@@ -347,7 +348,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val resolved = locationStorage.resolveWithSavedLabel(point)
         _dropoff.value = resolved
         locationStorage.saveLastDropoff(resolved)
-        _recentLocations.value = locationStorage.addRecentLocation(resolved)
+        applyRecentLocations(locationStorage.addRecentLocation(resolved))
         _bannerMessage.value = null
     }
 
@@ -362,7 +363,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "Label \"$cleanLabel\" is already used by ${result.existingOwner.name}."
             }
             is LocationStorage.LabelUpdateResult.Updated -> {
-                _recentLocations.value = result.locations
+                applyRecentLocations(result.locations)
                 _pickup.value?.let { current ->
                     if (LocationPointCodec.isSameSpot(current, target)) {
                         _pickup.value = current.copy(label = cleanLabel)
@@ -392,11 +393,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         locationStorage.clearAll()
         _pickup.value = null
         _dropoff.value = null
-        _recentLocations.value = emptyList()
+        applyRecentLocations(emptyList())
     }
 
     fun deleteSavedLocation(target: LocationPoint) {
-        _recentLocations.value = locationStorage.removeSavedLocation(target)
+        applyRecentLocations(locationStorage.removeSavedLocation(target))
         _pickup.value?.let { current ->
             if (LocationPointCodec.isSameSpot(current, target)) {
                 _pickup.value = null
@@ -407,6 +408,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _dropoff.value = null
             }
         }
+    }
+
+    private fun applyRecentLocations(updated: List<LocationPoint>) {
+        _recentLocations.value = updated
+        LabeledPlaceShortcutManager.sync(getApplication(), updated)
     }
 
     fun selectCategory(category: RideCategory) {
