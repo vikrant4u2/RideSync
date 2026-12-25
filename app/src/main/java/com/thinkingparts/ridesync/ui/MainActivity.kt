@@ -85,6 +85,11 @@ import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
+    private sealed class PendingScanAction {
+        data object ScanAll : PendingScanAction()
+        data class SingleProvider(val provider: RideProvider) : PendingScanAction()
+    }
+
     private enum class SearchTarget { PICKUP, DROPOFF }
 
     private enum class LocationAction { NONE, LAUNCH_AUTO_FILL_SAVED, FETCH_EXACT_GPS }
@@ -110,6 +115,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private var suppressCategorySelection = false
     private var isAutomationExpanded = false
     private var pendingLocationAction = LocationAction.NONE
+    private var pendingScanAction: PendingScanAction? = null
+    private var awaitingAccessibilityGuideReturn = false
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -192,6 +199,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         bannerAdView?.resume()
         enableMyLocationLayerIfPermitted()
         viewModel.refreshSystemStatus()
+        consumePendingScanAfterAccessibilityReturn()
     }
 
     override fun onPause() {
@@ -302,7 +310,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (viewModel.uiState.value.isAccessibilityEnabled) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             } else {
-                showAccessibilityDisclosureDialog()
+                pendingScanAction = null
+                openAccessibilityFtuGuide()
             }
         }
 
@@ -317,15 +326,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 viewModel.stopAutomation()
                 return@setOnClickListener
             }
-            when (viewModel.checkScanAllPrerequisites()) {
-                MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED -> {
-                    showAccessibilityDisclosureDialog()
-                }
-                MainViewModel.ScanAllStartStatus.STARTED -> {
-                    showScanAllInterstitialThenStart()
-                }
-                else -> Unit
-            }
+            handleScanTrigger(null)
         }
 
         binding.switchAutoConfirm.setOnCheckedChangeListener { _, isChecked ->
@@ -732,7 +733,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply {
                         if (index > 0) marginStart = dp(6)
                     }
-                    setOnClickListener { viewModel.scanProviderFare(card.provider) }
+                    setOnClickListener { handleScanTrigger(card.provider) }
                 }
                 scanRow.addView(btn)
             }
@@ -788,7 +789,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 "Install"
             }
 
-            itemBinding.btnScan.setOnClickListener { viewModel.scanProviderFare(card.provider) }
+            itemBinding.btnScan.setOnClickListener { handleScanTrigger(card.provider) }
             itemBinding.btnBook.setOnClickListener { viewModel.bookProviderRide(card.provider) }
 
             binding.containerProviders.addView(itemBinding.root)
@@ -1147,15 +1148,53 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
-    private fun showAccessibilityDisclosureDialog() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.accessibility_disclosure_title)
-            .setMessage(R.string.accessibility_disclosure_message)
-            .setPositiveButton(R.string.agree_open_settings) { _, _ ->
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    private fun handleScanTrigger(provider: RideProvider?) {
+        val status = if (provider == null) {
+            viewModel.checkScanAllPrerequisites()
+        } else {
+            viewModel.checkProviderScanPrerequisites(provider)
+        }
+        when (status) {
+            MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED -> {
+                pendingScanAction = if (provider == null) {
+                    PendingScanAction.ScanAll
+                } else {
+                    PendingScanAction.SingleProvider(provider)
+                }
+                openAccessibilityFtuGuide()
             }
-            .setNegativeButton(R.string.decline, null)
-            .show()
+            MainViewModel.ScanAllStartStatus.STARTED -> {
+                executeScan(provider)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun executeScan(provider: RideProvider?) {
+        if (provider == null) {
+            showScanAllInterstitialThenStart()
+        } else {
+            viewModel.scanProviderFare(provider)
+        }
+    }
+
+    private fun openAccessibilityFtuGuide() {
+        awaitingAccessibilityGuideReturn = true
+        startActivity(Intent(this, AccessibilityGuideActivity::class.java))
+    }
+
+    private fun consumePendingScanAfterAccessibilityReturn() {
+        if (!awaitingAccessibilityGuideReturn) return
+        awaitingAccessibilityGuideReturn = false
+        val action = pendingScanAction
+        pendingScanAction = null
+        if (action != null && MainViewModel.isAccessibilityServiceEnabled(this)) {
+            Toast.makeText(this, "Accessibility enabled! Starting scan…", Toast.LENGTH_SHORT).show()
+            when (action) {
+                PendingScanAction.ScanAll -> executeScan(null)
+                is PendingScanAction.SingleProvider -> executeScan(action.provider)
+            }
+        }
     }
 
     private fun showLocationSettingsFallbackDialog() {

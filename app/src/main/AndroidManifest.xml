@@ -49,6 +49,16 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.AccessibilityGuideActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="com.thinkingparts.ridesync.pip" />
+
         <service
             android:name=".accessibility.RideAccessibilityService"
             android:exported="false"

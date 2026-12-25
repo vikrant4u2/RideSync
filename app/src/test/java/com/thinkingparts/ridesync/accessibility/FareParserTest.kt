@@ -355,4 +355,81 @@ class FareParserTest {
         assertEquals("₹299", results[RideCategory.SEDAN]?.fareText)
         assertEquals("₹385", results[RideCategory.SUV]?.fareText)
     }
+
+    @Test
+    fun `ola sedan never steals mini price from scrollable list with offscreen prime sedan`() {
+        val olaFirstScreen = UiNode(
+            nodeId = 1,
+            isScrollable = true,
+            children = listOf(
+                UiNode(
+                    nodeId = 10,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(nodeId = 11, text = "Book Any"),
+                        UiNode(nodeId = 12, text = "₹239 - ₹347")
+                    )
+                ),
+                UiNode(
+                    nodeId = 20,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(nodeId = 21, text = "Mini"),
+                        UiNode(nodeId = 22, text = "3 min"),
+                        UiNode(nodeId = 23, text = "₹239")
+                    )
+                ),
+                UiNode(
+                    nodeId = 30,
+                    isClickable = true,
+                    isVisible = false,
+                    children = listOf(
+                        UiNode(nodeId = 31, isVisible = false, text = "Prime Sedan")
+                    )
+                )
+            )
+        )
+
+        val beforeScroll = FareParser.findMultiCategoryFareOptions(
+            root = olaFirstScreen,
+            provider = RideProvider.OLA,
+            targetCategories = listOf(RideCategory.MINI, RideCategory.SEDAN)
+        )
+        assertEquals("₹239", beforeScroll[RideCategory.MINI]?.fareText)
+        assertEquals(null, beforeScroll[RideCategory.SEDAN])
+
+        val olaScrolledScreen = UiNode(
+            nodeId = 100,
+            isScrollable = true,
+            children = listOf(
+                UiNode(
+                    nodeId = 110,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(nodeId = 111, text = "Prime Sedan"),
+                        UiNode(nodeId = 112, text = "3 min"),
+                        UiNode(nodeId = 113, text = "₹318")
+                    )
+                ),
+                UiNode(
+                    nodeId = 120,
+                    isClickable = true,
+                    children = listOf(
+                        UiNode(nodeId = 121, text = "Prime SUV"),
+                        UiNode(nodeId = 122, text = "2 min"),
+                        UiNode(nodeId = 123, text = "₹415")
+                    )
+                )
+            )
+        )
+
+        val afterScroll = FareParser.findMultiCategoryFareOptions(
+            root = olaScrolledScreen,
+            provider = RideProvider.OLA,
+            targetCategories = listOf(RideCategory.MINI, RideCategory.SEDAN, RideCategory.SUV)
+        )
+        assertEquals("₹318", afterScroll[RideCategory.SEDAN]?.fareText)
+        assertEquals("₹415", afterScroll[RideCategory.SUV]?.fareText)
+        assertEquals(110, afterScroll[RideCategory.SEDAN]?.clickableNodeId)
+    }
 }

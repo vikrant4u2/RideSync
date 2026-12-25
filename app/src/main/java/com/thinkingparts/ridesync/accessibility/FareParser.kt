@@ -46,6 +46,7 @@ object FareParser {
 
     private val xlOrSuvTokenRegex = Regex("""\b(?:xl|suv|uberxl)\b""")
     private val sedanTokenRegex = Regex("""\bsedan\b""")
+    private val miniTokenRegex = Regex("""\bmini\b""")
     private val twoWheelerTokens = listOf("2 wheeler", "2-wheeler", "two wheeler", "scooty", "moto")
 
     /**
@@ -67,18 +68,20 @@ object FareParser {
         fun visit(node: UiNode, inheritedClickableId: Int?) {
             val currentClickableId = if (node.isVisible && node.isClickable) node.nodeId else inheritedClickableId
 
-            if (node.isVisible) {
-                val subtree = node.subtreeText()
+            if (node.isVisible && !node.isScrollable && !hasMultipleClickableChildren(node)) {
+                val subtree = node.visibleSubtreeText()
                 val normalized = subtree.lowercase()
                 val matchedIndex = keywords.indexOfFirst { normalized.contains(it) }
                 val matchedKeyword = keywords.getOrNull(matchedIndex)
                 val fareText = extractFareText(subtree)
 
-                // Prefer reasonably bounded row containers rather than the entire screen root.
+                // Prefer reasonably bounded single-option containers rather than list containers.
                 if (matchedKeyword != null && fareText != null && node.children.size <= 12) {
                     val hasSubMatch = node.children.any { child ->
-                        val childNorm = child.subtreeText().lowercase()
-                        keywords.any { childNorm.contains(it) } && extractFareText(child.subtreeText()) != null
+                        if (!child.isVisible) return@any false
+                        val childSubtree = child.visibleSubtreeText()
+                        val childNorm = childSubtree.lowercase()
+                        keywords.any { childNorm.contains(it) } && extractFareText(childSubtree) != null
                     }
                     if (!hasSubMatch &&
                         !isDisqualifiedRow(normalized, targetCategory) &&
@@ -108,6 +111,11 @@ object FareParser {
         return matches.sortedBy { it.first }.map { it.second }
     }
 
+    private fun hasMultipleClickableChildren(node: UiNode): Boolean =
+        node.children.count { child ->
+            child.isVisible && child.flattenVisible().any { it.isClickable }
+        } >= 2
+
     private fun isDisqualifiedRow(normalizedText: String, targetCategory: RideCategory): Boolean {
         if (nonPassengerKeywords.any { normalizedText.contains(it) }) return true
         if (targetCategory != RideCategory.BIKE && twoWheelerTokens.any { normalizedText.contains(it) }) {
@@ -117,6 +125,9 @@ object FareParser {
             return true
         }
         if (targetCategory == RideCategory.MINI && sedanTokenRegex.containsMatchIn(normalizedText)) {
+            return true
+        }
+        if (targetCategory == RideCategory.SEDAN && miniTokenRegex.containsMatchIn(normalizedText)) {
             return true
         }
         return false
@@ -136,7 +147,7 @@ object FareParser {
 
     private fun findBestClickableNodeId(node: UiNode, inheritedClickableId: Int?): Int {
         if (node.isClickable) return node.nodeId
-        return node.flatten().firstOrNull { it.isClickable }?.nodeId
+        return node.flattenVisible().firstOrNull { it.isClickable }?.nodeId
             ?: inheritedClickableId
             ?: node.nodeId
     }

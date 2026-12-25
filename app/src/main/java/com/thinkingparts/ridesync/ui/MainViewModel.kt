@@ -479,7 +479,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ACCESSIBILITY_REQUIRED
     }
 
-    fun checkScanAllPrerequisites(): ScanAllStartStatus {
+    fun checkScanAllPrerequisites(): ScanAllStartStatus = checkScanPrerequisites(singleProvider = null)
+
+    fun checkProviderScanPrerequisites(provider: RideProvider): ScanAllStartStatus =
+        checkScanPrerequisites(singleProvider = provider)
+
+    private fun checkScanPrerequisites(singleProvider: RideProvider?): ScanAllStartStatus {
         val pickup = _pickup.value
         val dropoff = _dropoff.value
         if (pickup == null || dropoff == null) {
@@ -489,9 +494,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val installed = loadInstalledMap()
         _installedMap.value = installed
-        val queue = BatchScanPlanner.buildQueue(installed)
-        if (queue.isEmpty()) {
-            _bannerMessage.value = "Install Uber, Ola, or Rapido to scan live fares."
+        if (singleProvider == null) {
+            val queue = BatchScanPlanner.buildQueue(installed)
+            if (queue.isEmpty()) {
+                _bannerMessage.value = "Install Uber, Ola, or Rapido to scan live fares."
+                return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
+            }
+        } else if (installed[singleProvider] != true) {
+            _bannerMessage.value = "${singleProvider.displayName} is not installed on this device."
             return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
         }
 

@@ -46,8 +46,20 @@ data class UiNode(
         children.forEach { addAll(it.flatten()) }
     }
 
+    fun flattenVisible(): List<UiNode> = buildList {
+        if (!isVisible) return@buildList
+        add(this@UiNode)
+        children.forEach { addAll(it.flattenVisible()) }
+    }
+
     fun subtreeText(): String =
         flatten()
+            .map { it.combinedLabel() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" | ")
+
+    fun visibleSubtreeText(): String =
+        flattenVisible()
             .map { it.combinedLabel() }
             .filter { it.isNotEmpty() }
             .joinToString(" | ")
