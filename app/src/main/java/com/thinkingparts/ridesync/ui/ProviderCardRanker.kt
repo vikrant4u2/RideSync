@@ -3,10 +3,15 @@ package com.thinkingparts.ridesync.ui
 import com.thinkingparts.ridesync.model.FareEstimator
 import com.thinkingparts.ridesync.model.QuoteKey
 import com.thinkingparts.ridesync.model.RideCategory
+import com.thinkingparts.ridesync.model.RideProvider
 import com.thinkingparts.ridesync.model.RideQuote
 
 /** Ranks single-category provider cards so the best result appears first. */
 internal object ProviderCardRanker {
+
+    /** Returns only user-selected providers in display order, falling back to all if empty. */
+    fun visibleProviders(preferredProviders: Set<RideProvider>): List<RideProvider> =
+        RideProvider.entries.filter { it in preferredProviders }.ifEmpty { RideProvider.entries }
 
     fun sortForCategory(
         cards: List<ProviderCardUi>,

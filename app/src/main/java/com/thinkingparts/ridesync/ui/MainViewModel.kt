@@ -73,7 +73,9 @@ data class MainUiState(
     val selectedCategories: Set<RideCategory> = setOf(RideCategory.AUTO),
     val orderedSelectedCategories: List<RideCategory> = listOf(RideCategory.AUTO),
     val preferredScanProviders: Set<RideProvider> = RideProvider.entries.toSet(),
+    val visibleProviders: List<RideProvider> = RideProvider.entries,
     val scanTargetCount: Int = 0,
+    val hasAnyInstalledProvider: Boolean = false,
     val autoConfirmEnabled: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val isFetchingLocation: Boolean = false,
@@ -165,10 +167,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val orderedSelected = RideCategory.orderedWithFirst(form.category)
             .filter { it in form.selectedCategories }
             .ifEmpty { listOf(form.category) }
+        val visibleProviders = ProviderCardRanker.visibleProviders(form.preferredScanProviders)
 
         val liveQuotesForSelected = buildMap<QuoteKey, RideQuote> {
             orderedSelected.forEach { cat ->
-                RideProvider.entries.forEach { provider ->
+                visibleProviders.forEach { provider ->
                     val q = quotes[QuoteKey(provider, cat)]
                     if (q != null && q.source == QuoteSource.LIVE_ACCESSIBILITY_SCAN) {
                         put(QuoteKey(provider, cat), q)
@@ -184,7 +187,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ?.key
         } else if (distance != null) {
             orderedSelected.flatMap { cat ->
-                RideProvider.entries.map { provider ->
+                visibleProviders.map { provider ->
                     QuoteKey(provider, cat) to FareEstimator.estimate(provider, cat, distance).minInr.toDouble()
                 }
             }.minByOrNull { it.second }?.first
@@ -205,21 +208,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val comparisonRows = orderedSelected.map { cat ->
-            val liveForRow = RideProvider.entries.mapNotNull { provider ->
+            val liveForRow = visibleProviders.mapNotNull { provider ->
                 val q = liveQuotesForSelected[QuoteKey(provider, cat)]
                 if (q?.fareAmountInr != null) provider to q.fareAmountInr else null
             }
             val bestInRowProvider = if (liveForRow.isNotEmpty()) {
                 liveForRow.minByOrNull { it.second }?.first
             } else if (distance != null) {
-                RideProvider.entries.minByOrNull { provider ->
+                visibleProviders.minByOrNull { provider ->
                     FareEstimator.estimate(provider, cat, distance).minInr
                 }
             } else {
                 null
             }
 
-            val cells = RideProvider.entries.associateWith { provider ->
+            val cells = visibleProviders.associateWith { provider ->
                 val isInstalled = installed[provider] == true
                 val quote = liveQuotesForSelected[QuoteKey(provider, cat)]
                 val isLive = quote != null
@@ -260,7 +263,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val primaryRow = comparisonRows.firstOrNull { it.category == form.category }
             ?: comparisonRows.firstOrNull()
 
-        val unorderedCards = RideProvider.entries.map { provider ->
+        val unorderedCards = visibleProviders.map { provider ->
             val cell = primaryRow?.cells?.get(provider)
             val isInstalled = installed[provider] == true
             val isLive = cell?.isLiveQuote == true
@@ -285,6 +288,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val scanTargetCount = BatchScanPlanner.buildQueue(installed, form.preferredScanProviders).size
+        val hasAnyInstalled = installed.values.any { it }
 
         MainUiState(
             pickup = form.pickup,
@@ -295,7 +299,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedCategories = form.selectedCategories,
             orderedSelectedCategories = orderedSelected,
             preferredScanProviders = form.preferredScanProviders,
+            visibleProviders = visibleProviders,
             scanTargetCount = scanTargetCount,
+            hasAnyInstalledProvider = hasAnyInstalled,
             autoConfirmEnabled = form.autoConfirm,
             isAccessibilityEnabled = form.accessibilityEnabled,
             isFetchingLocation = fetchingLocation,

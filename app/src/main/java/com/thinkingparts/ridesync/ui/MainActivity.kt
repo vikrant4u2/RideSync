@@ -443,7 +443,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (state.automationState.isRunning) View.VISIBLE else View.GONE
         binding.tvAutomationStatus.text = state.automationState.statusMessage
 
-        val installedCount = state.providerCards.count { it.isInstalled }
+        val hasAnyInstalled = state.hasAnyInstalledProvider
         val totalProviders = RideProvider.entries.size
         val preferredCount = state.preferredScanProviders.size
         val scanTargetCount = state.scanTargetCount
@@ -459,8 +459,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 "Scanning ${scanState.currentIndex}/${scanState.totalCount} ($activeName) · Tap to Stop"
             }
             preferredCount < totalProviders && scanTargetCount > 0 -> "Scan Selected Apps ($scanTargetCount)"
-            installedCount > 0 && scanTargetCount == 0 -> "Scan Apps (0 installed)"
-            installedCount > 0 -> "Scan All Apps ($scanTargetCount)"
+            hasAnyInstalled && scanTargetCount == 0 -> "Scan Apps (0 installed)"
+            hasAnyInstalled -> "Scan All Apps ($scanTargetCount)"
             else -> "Scan All Apps"
         }
 
@@ -582,11 +582,12 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             root.addView(bestBanner)
         }
 
-        root.addView(buildComparisonHeaderRow())
+        val visibleProviders = state.visibleProviders
+        root.addView(buildComparisonHeaderRow(visibleProviders))
         root.addView(buildDividerView())
 
         state.comparisonRows.forEachIndexed { index, row ->
-            root.addView(buildComparisonCategoryRow(row))
+            root.addView(buildComparisonCategoryRow(row, visibleProviders))
             if (index < state.comparisonRows.lastIndex) {
                 root.addView(buildDividerView())
             }
@@ -599,7 +600,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.containerProviders.addView(card)
     }
 
-    private fun buildComparisonHeaderRow(): LinearLayout {
+    private fun buildComparisonHeaderRow(providers: List<RideProvider>): LinearLayout {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -612,7 +613,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.68f)
         })
-        RideProvider.entries.forEach { provider ->
+        providers.forEach { provider ->
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
@@ -642,7 +643,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         return header
     }
 
-    private fun buildComparisonCategoryRow(row: ComparisonCategoryRowUi): LinearLayout {
+    private fun buildComparisonCategoryRow(
+        row: ComparisonCategoryRowUi,
+        providers: List<RideProvider>
+    ): LinearLayout {
         val rowLayout = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -657,7 +661,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
         rowLayout.addView(catLabel)
 
-        RideProvider.entries.forEach { provider ->
+        providers.forEach { provider ->
             val cell = row.cells.getValue(provider)
             val isHighlighted = cell.isBestOverall || cell.isBestInCategory
             val cellContainer = LinearLayout(this).apply {

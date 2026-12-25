@@ -118,6 +118,17 @@ class ProviderCardRankerTest {
         )
     }
 
+    @Test
+    fun `visibleProviders keeps only selected providers in display order and falls back to all when empty`() {
+        assertEquals(
+            listOf(RideProvider.UBER, RideProvider.RAPIDO, RideProvider.NAMMA_YATRI),
+            ProviderCardRanker.visibleProviders(
+                setOf(RideProvider.NAMMA_YATRI, RideProvider.UBER, RideProvider.RAPIDO)
+            )
+        )
+        assertEquals(RideProvider.entries, ProviderCardRanker.visibleProviders(emptySet()))
+    }
+
     private fun card(
         provider: RideProvider,
         isInstalled: Boolean,
