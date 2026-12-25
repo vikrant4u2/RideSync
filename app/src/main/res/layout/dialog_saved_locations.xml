@@ -30,7 +30,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Saved &amp; Recent Locations"
+                android:text="@string/saved_locations_title"
                 android:textColor="@color/text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -49,7 +49,7 @@
             style="@style/Widget.RideSync.Button.Compact.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Clear All"
+            android:text="@string/clear_all"
             android:textColor="@color/danger_fg"
             android:textSize="12sp" />
     </LinearLayout>

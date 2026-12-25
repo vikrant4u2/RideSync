@@ -1,12 +1,17 @@
 package com.thinkingparts.ridesync
 
 import android.app.Application
+import android.content.Context
+import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.google.android.gms.ads.MobileAds
 import com.google.android.libraries.places.api.Places
+import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationStorage
 import com.thinkingparts.ridesync.model.AppAppearanceMode
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,6 +27,7 @@ class RideSyncApp : Application() {
         super.onCreate()
         val storage = LocationStorage(this)
         applyAppearanceMode(storage.loadAppearanceMode())
+        applyLanguageTag(storage.loadLanguageTag())
         if (hasConfiguredMapsKey() && !Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(applicationContext, BuildConfig.MAPS_API_KEY)
         }
@@ -61,6 +67,23 @@ class RideSyncApp : Application() {
                 AppAppearanceMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             }
             AppCompatDelegate.setDefaultNightMode(nightMode)
+        }
+
+        fun applyLanguageTag(tag: String) {
+            val resolved = AppLanguageCatalog.resolveTag(tag)
+            val desired = LocaleListCompat.forLanguageTags(resolved)
+            if (AppCompatDelegate.getApplicationLocales() != desired) {
+                AppCompatDelegate.setApplicationLocales(desired)
+            }
+        }
+
+        /** Returns a configuration-wrapped context pinned to the persisted app language for API 26–32 formatting. */
+        fun localizedContext(context: Context): Context {
+            val resolved = LocationStorage(context).loadLanguageTag()
+            val locale = Locale.forLanguageTag(resolved)
+            val config = Configuration(context.resources.configuration)
+            config.setLocale(locale)
+            return context.createConfigurationContext(config)
         }
     }
 }

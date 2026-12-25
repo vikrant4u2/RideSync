@@ -10,6 +10,8 @@ import android.os.Build
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import com.thinkingparts.ridesync.R
+import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.model.LocationPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -55,14 +57,14 @@ class LocationHelper(private val context: Context) {
             lat = location.latitude,
             lng = location.longitude,
             address = address,
-            fallbackTitle = "Current Location"
+            fallbackTitle = RideSyncApp.localizedContext(context).getString(R.string.current_location_title)
         )
     }
 
     suspend fun reverseGeocodePoint(
         lat: Double,
         lng: Double,
-        fallbackTitle: String = "Pinned Location"
+        fallbackTitle: String = RideSyncApp.localizedContext(context).getString(R.string.pinned_location_title)
     ): LocationPoint {
         val address = reverseGeocode(lat, lng)
         return buildLocationPoint(

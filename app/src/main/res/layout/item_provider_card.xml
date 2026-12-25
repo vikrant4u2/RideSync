@@ -53,7 +53,7 @@
                     android:background="@color/status_success_bg"
                     android:paddingHorizontal="6dp"
                     android:paddingVertical="2dp"
-                    android:text="BEST"
+                    android:text="@string/best_badge"
                     android:textColor="@color/status_success_fg"
                     android:textSize="10sp"
                     android:textStyle="bold"

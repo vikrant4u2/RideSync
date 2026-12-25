@@ -117,7 +117,7 @@
                             style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Swap"
+                            android:text="@string/swap_short"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -148,7 +148,7 @@
                             style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Adjust Pin"
+                            android:text="@string/adjust_pin"
                             android:textSize="12sp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -156,7 +156,7 @@
                             style="@style/Widget.RideSync.Button.Compact.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Saved (0)"
+                            android:text=""
                             android:textSize="12sp"
                             android:visibility="gone" />
                     </LinearLayout>
@@ -184,7 +184,7 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_gravity="center"
-                android:contentDescription="Adjust map pin"
+                android:contentDescription="@string/adjust_pin_content_desc"
                 android:src="@drawable/ic_map_pin"
                 android:translationY="-20dp" />
         </FrameLayout>
@@ -217,7 +217,7 @@
                     style="@style/Widget.RideSync.Button.Compact.Tonal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Pickup"
+                    android:text="@string/pin_target_pickup"
                     android:textSize="11sp" />
 
                 <TextView
@@ -228,7 +228,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:text="Move map to set pin"
+                    android:text="@string/move_map_to_set_pin"
                     android:textColor="@color/text_primary"
                     android:textSize="11sp" />
 
@@ -237,7 +237,7 @@
                     style="@style/Widget.RideSync.Button.Compact.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cancel"
+                    android:text="@string/cancel"
                     android:textSize="11sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -245,7 +245,7 @@
                     style="@style/Widget.RideSync.Button.Compact.Filled"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Set Pin"
+                    android:text="@string/set_pin"
                     android:textSize="11sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -312,7 +312,7 @@
                             android:layout_weight="1"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="Automation: Off · Auto-Book: Off"
+                            android:text=""
                             android:textColor="@color/status_warn_fg"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -331,7 +331,7 @@
                             android:id="@+id/tvAutomationToggle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Options ▾"
+                            android:text="@string/options_toggle_show"
                             android:textColor="@color/brand_primary"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -489,6 +489,54 @@
                                 android:textSize="11sp" />
                         </LinearLayout>
 
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginVertical="6dp"
+                            android:background="@color/brand_outline" />
+
+                        <LinearLayout
+                            android:id="@+id/rowLanguage"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="?attr/selectableItemBackground"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingVertical="4dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/language_label"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvLanguageSummary"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnLanguage"
+                                style="@style/Widget.RideSync.Button.Compact.Tonal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/choose_apps"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
                         <TextView
                             android:id="@+id/tvAutomationStatus"
                             android:layout_width="match_parent"
@@ -519,7 +567,7 @@
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Bike" />
+                        android:text="@string/category_bike" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipAuto"
@@ -527,28 +575,28 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
-                        android:text="Auto" />
+                        android:text="@string/category_auto" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipMini"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Mini / Go" />
+                        android:text="@string/category_mini" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipSedan"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Sedan" />
+                        android:text="@string/category_sedan" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipSuv"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="SUV" />
+                        android:text="@string/category_suv" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 
@@ -567,7 +615,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:paddingVertical="9dp"
-                    android:text="Scan All Apps"
+                    android:text="@string/scan_all_apps"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -579,7 +627,7 @@
                     android:layout_marginStart="8dp"
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="9dp"
-                    android:text="Apps (5/5)"
+                    android:text=""
                     android:textSize="12sp" />
             </LinearLayout>
 

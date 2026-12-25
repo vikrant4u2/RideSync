@@ -253,6 +253,13 @@ class LocationStorage(context: Context) {
     fun loadAppearanceMode(): AppAppearanceMode =
         decodeAppearanceMode(prefs.getString(KEY_APPEARANCE_MODE, null))
 
+    fun saveLanguageTag(tag: String) {
+        prefs.edit().putString(KEY_APP_LANGUAGE, AppLanguageCatalog.resolveTag(tag)).apply()
+    }
+
+    fun loadLanguageTag(): String =
+        AppLanguageCatalog.resolveTag(prefs.getString(KEY_APP_LANGUAGE, null))
+
     fun clearAll() {
         prefs.edit()
             .remove(KEY_LAST_PICKUP)
@@ -270,6 +277,7 @@ class LocationStorage(context: Context) {
         private const val KEY_SELECTED_CATEGORIES = "selected_ride_categories"
         private const val KEY_PREFERRED_SCAN_PROVIDERS = "preferred_scan_providers"
         private const val KEY_APPEARANCE_MODE = "app_appearance_mode"
+        private const val KEY_APP_LANGUAGE = "app_language_tag"
 
         fun decodeAppearanceMode(raw: String?): AppAppearanceMode =
             AppAppearanceMode.entries.firstOrNull { it.name == raw } ?: AppAppearanceMode.SYSTEM

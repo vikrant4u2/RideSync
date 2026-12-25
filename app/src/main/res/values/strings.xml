@@ -8,21 +8,69 @@
 
     <string name="pickup_hint">Tap to set pickup location</string>
     <string name="dropoff_hint">Where to? Tap to search destination</string>
+    <string name="detecting_current_gps">Detecting current GPS…</string>
     <string name="use_current_location">Current GPS</string>
     <string name="swap_locations">Swap pickup and dropoff</string>
+    <string name="swap_short">Swap</string>
+    <string name="adjust_pin">Adjust Pin</string>
+    <string name="done">Done</string>
+    <string name="saved_count_format">Saved (%1$d)</string>
+    <string name="route_distance_format">Route distance: %1$.1f km</string>
+    <string name="adjust_pin_content_desc">Adjust map pin</string>
+    <string name="pin_target_pickup">Pickup</string>
+    <string name="pin_target_drop">Drop</string>
+    <string name="move_map_to_set_pin">Move map to set pin</string>
+    <string name="set_pin">Set Pin</string>
+    <string name="set_pickup">Set Pickup</string>
+    <string name="set_drop">Set Drop</string>
+    <string name="pin_preview_format">%1$s: %2$s\n%3$s</string>
+    <string name="pin_moving_coords_format">Move map (%1$s): %2$s</string>
+    <string name="pickup_pin_adjusted">Pickup pin adjusted</string>
+    <string name="drop_pin_adjusted">Drop pin adjusted</string>
+    <string name="pickup_pin_updated">Pickup pin updated</string>
+    <string name="drop_pin_updated">Drop pin updated</string>
+    <string name="pinned_pickup">Pinned Pickup</string>
+    <string name="pinned_drop">Pinned Drop</string>
+    <string name="current_location_title">Current Location</string>
+    <string name="pinned_location_title">Pinned Location</string>
+    <string name="marker_pickup_title">Pickup: %1$s</string>
+    <string name="marker_drop_title">Drop: %1$s</string>
+
     <string name="enable_location_title">Location is Turned Off</string>
     <string name="enable_location_message">Turn on device location so RideSync can detect your pickup point and center the map accurately.</string>
+    <string name="location_permission_denied">Location permission denied</string>
     <string name="open_settings">Open Settings</string>
+    <string name="settings_action">Settings</string>
     <string name="enable_accessibility">Enable Automation</string>
     <string name="accessibility_active">Automation Active</string>
+    <string name="accessibility_status_enabled">Accessibility Automation: Enabled</string>
+    <string name="accessibility_status_off">Accessibility Automation: Off (Deep-link only)</string>
+    <string name="automation_summary_enabled_format">Automation: Enabled · Auto-Book: %1$s</string>
+    <string name="automation_summary_off_format">Automation: Off · Auto-Book: %1$s</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="options_toggle_show">Options ▾</string>
+    <string name="options_toggle_hide">Hide ▴</string>
+    <string name="status_ready">Ready</string>
+
     <string name="accessibility_disclosure_title">Accessibility Service Disclosure</string>
     <string name="accessibility_disclosure_message">RideSync uses Android\'s AccessibilityService API (\"RideSync Ride Automation\") only when you start a scan or booking from RideSync.\n\nWhat it accesses on your device:\n• Visible route inputs, ride categories, fares, and ETAs inside Uber, Ola, Rapido, Bharat Taxi, and Namma Yatri so RideSync can compare quotes and pre-select your chosen ride option.\n\nHow it handles data:\n• All automation runs locally on your device. No screen contents, credentials, messages, or personal data are collected or sent off your device.\n• You can still launch ride apps manually without enabling this, or turn it off anytime in Android Accessibility Settings.</string>
     <string name="agree_open_settings">Agree &amp; Open Settings</string>
     <string name="decline">Decline</string>
     <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="enable">Enable</string>
+    <string name="save">Save</string>
+
     <string name="search_location_title">Search Location</string>
+    <string name="set_pickup_location_title">Set Pickup Location</string>
+    <string name="set_dropoff_location_title">Set Dropoff Location</string>
     <string name="search_new_address_hint">Search new address or place…</string>
+    <string name="search_pickup_address_hint">Search pickup address or place…</string>
+    <string name="search_dropoff_address_hint">Search destination or place…</string>
     <string name="quick_access_labeled_places">QUICK ACCESS · LABELED PLACES</string>
+    <string name="dropoff_set_to_format">Dropoff set to %1$s</string>
+
     <string name="accessibility_ftu_badge">FIRST-TIME SETUP · FLOATING GUIDE</string>
     <string name="accessibility_ftu_title">Enable RideSync Automation</string>
     <string name="accessibility_ftu_subtitle">Follow these 3 steps to enable Accessibility permission so RideSync can scan live fares. A floating Picture-in-Picture guide stays on screen when Settings opens.</string>
@@ -37,18 +85,139 @@
     <string name="accessibility_pip_step_1">Installed / Downloaded</string>
     <string name="accessibility_pip_step_2">RideSync Ride Automation</string>
     <string name="accessibility_pip_step_3">Turn ON → Tap Allow</string>
+    <string name="accessibility_enabled_toast">Accessibility enabled! Starting scan…</string>
+
     <string name="auto_confirm_label">Auto-Confirm Booking</string>
+    <string name="auto_confirm_dialog_title">Enable Auto-Confirm Booking?</string>
+    <string name="auto_confirm_dialog_message">When enabled, RideSync will automatically tap the final Confirm/Book button inside Uber, Ola, or Rapido after selecting your ride category. Keep this OFF if you prefer to review and tap Book yourself.</string>
+
     <string name="default_scan_apps_label">Default Apps to Scan</string>
     <string name="default_scan_apps_subtitle">Choose which apps run automatically when you tap Scan</string>
     <string name="choose_apps">Choose</string>
     <string name="select_all">Select All</string>
     <string name="save_preference">Save Preference</string>
+    <string name="scan_apps_summary_all">All %1$d apps · %2$d installed to scan</string>
+    <string name="scan_apps_summary_selected">%1$s (%2$d installed)</string>
+    <string name="scan_apps_sheet_subtitle">%1$d of %2$d selected · %3$d ready to scan</string>
+    <string name="app_status_installed_included">Installed · Included in Scan</string>
+    <string name="app_status_installed_skipped">Installed · Skipped by default</string>
+    <string name="app_status_not_installed_selected">Not installed · Selected as default</string>
+    <string name="app_status_not_installed">Not installed</string>
+    <string name="keep_one_app_toast">Keep at least one default app selected.</string>
+    <string name="apps_shortcut_format">Apps (%1$d/%2$d)</string>
+
     <string name="appearance_label">Appearance</string>
     <string name="appearance_subtitle">Choose light, dark, or follow your device theme</string>
+    <string name="appearance_light">Light Mode</string>
+    <string name="appearance_light_desc">Always use the bright light theme</string>
+    <string name="appearance_dark">Dark Mode</string>
+    <string name="appearance_dark_desc">Easy on the eyes in low light</string>
+    <string name="appearance_system">Use Device Settings</string>
+    <string name="appearance_system_desc">Match your phone\'s system Dark Mode setting</string>
     <string name="active">Active</string>
+
+    <string name="language_label">Language</string>
+    <string name="language_subtitle">Choose your preferred language</string>
+    <string name="language_switch_blocked_busy">Please wait for the active fare scan or automation to finish before changing language.</string>
+
+    <string name="category_bike">Bike</string>
+    <string name="category_auto">Auto</string>
+    <string name="category_mini">Mini / Go</string>
+    <string name="category_sedan">Sedan</string>
+    <string name="category_sedan_full">Sedan / Prime</string>
+    <string name="category_suv">SUV</string>
+
+    <string name="scan_all_apps">Scan All Apps</string>
+    <string name="scan_all_apps_count">Scan All Apps (%1$d)</string>
+    <string name="scan_selected_apps_count">Scan Selected Apps (%1$d)</string>
+    <string name="scan_apps_zero_installed">Scan Apps (0 installed)</string>
+    <string name="scan_progress_format">Scanning %1$d/%2$d (%3$s) · Tap to Stop</string>
+    <string name="generic_app_name">App</string>
+
     <string name="view_logs">Logs</string>
     <string name="stop_automation">Stop</string>
     <string name="scan_fare">Scan</string>
     <string name="book_ride">Book</string>
+    <string name="install_app">Install</string>
+    <string name="best_badge">BEST</string>
+    <string name="live_short_badge">LIVE</string>
+    <string name="live_fare_suffix_format">%1$s (Live)</string>
+    <string name="live_eta_short_format">%1$s · LIVE</string>
+    <string name="estimate_short">Est.</string>
+    <string name="tap_short">Tap</string>
+    <string name="fare_estimate_range">Est. ₹%1$d–₹%2$d</string>
+    <string name="compact_fare_range">₹%1$d–₹%2$d</string>
+    <string name="set_route_to_estimate">Set route to estimate</string>
+    <string name="ready_to_launch">Ready to launch</string>
+    <string name="not_installed">Not installed</string>
+
+    <plurals name="all_results_title">
+        <item quantity="one">All Results (%1$d ride type)</item>
+        <item quantity="other">All Results (%1$d ride types)</item>
+    </plurals>
+    <string name="best_live_fare_format">Best live fare: %1$s %2$s · %3$s</string>
+    <string name="lowest_estimate_format">Lowest estimate: %1$s %2$s · ₹%3$d–₹%4$d</string>
+    <string name="comparison_col_type">Type</string>
+    <string name="comparison_footer_hint">Tap any fare cell to open/book · Or scan one app:</string>
+    <string name="scan_provider_format">Scan %1$s</string>
+
+    <string name="automation_log_title">Automation Activity Log</string>
+    <string name="automation_log_empty">No automation events yet.</string>
+    <string name="no_saved_locations">No saved locations yet.</string>
+    <string name="saved_locations_title">Saved &amp; Recent Locations</string>
+    <plurals name="saved_locations_subtitle">
+        <item quantity="one">%1$d saved place · Tap an action below</item>
+        <item quantity="other">%1$d saved places · Tap an action below</item>
+    </plurals>
+    <string name="clear_all">Clear All</string>
+    <string name="recent_badge">Recent</string>
+    <string name="edit_action">Edit</string>
+    <string name="label_action">Label</string>
+    <string name="delete_action">Delete</string>
+    <string name="deleted_place_format">Deleted %1$s</string>
+
+    <string name="action_set_dropoff">Set as Dropoff</string>
+    <string name="action_set_pickup">Set as Pickup</string>
+    <string name="action_add_label">Add Label</string>
+    <string name="action_edit_label_format">Edit Label (%1$s)</string>
+    <string name="action_delete_place">Delete Saved Place</string>
+    <string name="label_dialog_title">Label Saved Place</string>
+    <string name="label_input_hint">Custom label (e.g. Home, Work, Gym)</string>
+    <string name="label_preset_home">Home</string>
+    <string name="label_preset_work">Work</string>
+    <string name="label_preset_gym">Gym</string>
+    <string name="label_preset_airport">Airport</string>
+    <string name="remove_label">Remove Label</string>
+
+    <string name="selected_place_fallback">Selected Place</string>
+    <string name="selected_place_no_coords">Selected place has no coordinates</string>
+    <string name="place_lookup_failed">Place details lookup failed</string>
+    <string name="places_api_error_toast">Places API error (%1$s). Using Geocoder fallback.</string>
+    <string name="enter_pickup_hint">Enter pickup area or address</string>
+    <string name="enter_dropoff_hint">Enter destination address</string>
+    <string name="fallback_places_error_message">Google Places API error (%1$s). Using Android Geocoder fallback.</string>
+    <string name="fallback_no_key_message">Using Android Geocoder fallback (add MAPS_API_KEY in local.properties for Google Places Autocomplete).</string>
+    <string name="search_pickup_title">Search Pickup</string>
+    <string name="search_dropoff_title">Search Dropoff</string>
+    <string name="search_action">Search</string>
+    <string name="no_matching_places">No matching places found</string>
+    <string name="select_location_title">Select Location</string>
+    <string name="unknown_error">Unknown error</string>
+    <string name="unknown_code">unknown</string>
+
+    <string name="banner_missing_route">Please select both Pickup and Dropoff locations first.</string>
+    <string name="banner_install_apps_to_scan">Install Uber, Ola, Rapido, Bharat Taxi, or Namma Yatri to scan live fares.</string>
+    <string name="banner_no_default_apps_installed">None of your selected default apps are installed. Update your choice in Default Apps.</string>
+    <string name="banner_provider_not_installed">%1$s is not installed on this device.</string>
+    <string name="banner_gps_failed">Could not detect current GPS location. Tap Pickup to search.</string>
+    <string name="banner_duplicate_label">Label \"%1$s\" is already used by %2$s.</string>
+    <string name="banner_opened_enable_accessibility">Opened %1$s. Enable Accessibility Service to auto-fill destination &amp; scan fares.</string>
+    <string name="status_launched_deep_link">Opened %1$s via deep link (enable Accessibility for auto-fill &amp; fare scan).</string>
+    <string name="status_scan_complete">Scan complete: checked %1$d of %2$d app(s).</string>
+    <string name="status_scan_skipped">Skipped %1$s (unable to launch).</string>
+    <string name="status_scan_timeout">Timed out scanning %1$s; moving to next app.</string>
+    <string name="status_not_installed_playstore">%1$s is not installed; opened Play Store.</string>
+    <string name="banner_unable_to_launch">Unable to launch %1$s</string>
+    <string name="play_store_unavailable">Play Store unavailable</string>
     <string name="maps_key_notice">Add MAPS_API_KEY in local.properties for Google Maps &amp; Places search. Using Geocoder fallback for search.</string>
 </resources>

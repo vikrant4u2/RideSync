@@ -7,10 +7,13 @@ import android.provider.Settings
 import android.text.TextUtils
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.thinkingparts.ridesync.R
+import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.accessibility.AutomationStateRepository
 import com.thinkingparts.ridesync.accessibility.RideAccessibilityService
 import com.thinkingparts.ridesync.launcher.LaunchResult
 import com.thinkingparts.ridesync.launcher.ProviderAppLauncher
+import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationHelper
 import com.thinkingparts.ridesync.location.LocationPointCodec
@@ -46,7 +49,10 @@ data class ProviderCardUi(
     val fareDisplay: String,
     val etaDisplay: String,
     val isLiveQuote: Boolean,
-    val isBestPrice: Boolean
+    val isBestPrice: Boolean,
+    val liveFareText: String? = null,
+    val liveEtaText: String? = null,
+    val estimateRange: FareEstimator.EstimateRange? = null
 )
 
 data class CategoryFareCellUi(
@@ -58,7 +64,17 @@ data class CategoryFareCellUi(
     val etaDisplay: String,
     val isLiveQuote: Boolean,
     val isBestInCategory: Boolean,
-    val isBestOverall: Boolean
+    val isBestOverall: Boolean,
+    val liveFareText: String? = null,
+    val liveEtaText: String? = null,
+    val estimateRange: FareEstimator.EstimateRange? = null
+)
+
+data class BestQuoteSummaryUi(
+    val provider: RideProvider,
+    val category: RideCategory,
+    val liveFareText: String? = null,
+    val estimateRange: FareEstimator.EstimateRange? = null
 )
 
 data class ComparisonCategoryRowUi(
@@ -76,18 +92,21 @@ data class MainUiState(
     val orderedSelectedCategories: List<RideCategory> = listOf(RideCategory.AUTO),
     val preferredScanProviders: Set<RideProvider> = RideProvider.entries.toSet(),
     val visibleProviders: List<RideProvider> = RideProvider.entries,
+    val installedProviders: Map<RideProvider, Boolean> = emptyMap(),
     val scanTargetCount: Int = 0,
     val hasAnyInstalledProvider: Boolean = false,
     val appearanceMode: AppAppearanceMode = AppAppearanceMode.SYSTEM,
+    val languageTag: String = AppLanguageCatalog.DEFAULT_TAG,
     val autoConfirmEnabled: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val isFetchingLocation: Boolean = false,
     val providerCards: List<ProviderCardUi> = emptyList(),
     val comparisonRows: List<ComparisonCategoryRowUi> = emptyList(),
+    val bestQuoteSummary: BestQuoteSummaryUi? = null,
     val bestOverallSummary: String? = null,
     val automationState: AutomationState = AutomationState(),
     val batchScanState: BatchScanState = BatchScanState(),
-    val userBannerMessage: String? = null
+    val userBannerMessage: UiText? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -102,6 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedCategories = MutableStateFlow(locationStorage.loadSelectedCategories())
     private val _preferredScanProviders = MutableStateFlow(locationStorage.loadPreferredScanProviders())
     private val _appearanceMode = MutableStateFlow(locationStorage.loadAppearanceMode())
+    private val _languageTag = MutableStateFlow(locationStorage.loadLanguageTag())
     private val _category = MutableStateFlow(
         locationStorage.loadLastCategory().let { last ->
             if (last in _selectedCategories.value) last else _selectedCategories.value.first()
@@ -112,7 +132,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _fetchingLocation = MutableStateFlow(false)
     private val _installedMap = MutableStateFlow(loadInstalledMap())
     private val _batchScanState = MutableStateFlow(BatchScanState())
-    private val _bannerMessage = MutableStateFlow<String?>(null)
+    private val _bannerMessage = MutableStateFlow<UiText?>(null)
     private var batchScanJob: Job? = null
     private var pickupSetInSession = false
 
@@ -123,6 +143,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _selectedCategories,
         _preferredScanProviders,
         _appearanceMode,
+        _languageTag,
         _autoConfirm,
         _accessibilityEnabled
     ) { values ->
@@ -137,8 +158,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedCategories = selectedCats,
             preferredScanProviders = preferredProviders,
             appearanceMode = values[5] as AppAppearanceMode,
-            autoConfirm = values[6] as Boolean,
-            accessibilityEnabled = values[7] as Boolean
+            languageTag = values[6] as String,
+            autoConfirm = values[7] as Boolean,
+            accessibilityEnabled = values[8] as Boolean
         )
     }
 
@@ -162,7 +184,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val quotes = values[4] as Map<QuoteKey, RideQuote>
         val automationState = values[5] as AutomationState
         val batchScanState = values[6] as BatchScanState
-        val banner = values[7] as String?
+        val banner = values[7] as UiText?
 
         val distance = if (form.pickup != null && form.dropoff != null) {
             LocationHelper.distanceKm(form.pickup, form.dropoff)
@@ -201,15 +223,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             null
         }
 
-        val bestOverallSummary = bestOverallKey?.let { key ->
+        val bestQuoteSummary = bestOverallKey?.let { key ->
             val live = liveQuotesForSelected[key]
             if (live?.fareText != null) {
-                "Best live fare: ${key.provider.displayName} ${key.category.displayName} · ${live.fareText}"
+                BestQuoteSummaryUi(
+                    provider = key.provider,
+                    category = key.category,
+                    liveFareText = live.fareText
+                )
             } else if (distance != null) {
-                val est = FareEstimator.estimate(key.provider, key.category, distance)
-                "Lowest estimate: ${key.provider.displayName} ${key.category.displayName} · ₹${est.minInr}–₹${est.maxInr}"
+                BestQuoteSummaryUi(
+                    provider = key.provider,
+                    category = key.category,
+                    estimateRange = FareEstimator.estimate(key.provider, key.category, distance)
+                )
             } else {
                 null
+            }
+        }
+
+        val bestOverallSummary = bestQuoteSummary?.let { summary ->
+            if (summary.liveFareText != null) {
+                "Best live fare: ${summary.provider.displayName} ${summary.category.displayName} · ${summary.liveFareText}"
+            } else {
+                summary.estimateRange?.let { est ->
+                    "Lowest estimate: ${summary.provider.displayName} ${summary.category.displayName} · ₹${est.minInr}–₹${est.maxInr}"
+                }
             }
         }
 
@@ -237,7 +276,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val fareText = when {
                     isLive && quote?.fareText != null -> quote.fareText
                     estRange != null -> estRange.formatted()
-                    else -> "Set route to estimate"
+                    else -> ""
                 }
                 val compactFare = when {
                     isLive && quote?.fareText != null -> quote.fareText
@@ -246,9 +285,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val etaText = when {
                     isLive && quote?.etaText != null -> quote.etaText
-                    isLive -> ""
-                    isInstalled -> "Ready to launch"
-                    else -> "Not installed"
+                    else -> ""
                 }
 
                 CategoryFareCellUi(
@@ -260,7 +297,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     etaDisplay = etaText,
                     isLiveQuote = isLive,
                     isBestInCategory = provider == bestInRowProvider,
-                    isBestOverall = QuoteKey(provider, cat) == bestOverallKey
+                    isBestOverall = QuoteKey(provider, cat) == bestOverallKey,
+                    liveFareText = quote?.fareText,
+                    liveEtaText = quote?.etaText,
+                    estimateRange = estRange
                 )
             }
             ComparisonCategoryRowUi(category = cat, cells = cells)
@@ -276,10 +316,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ProviderCardUi(
                 provider = provider,
                 isInstalled = isInstalled,
-                fareDisplay = cell?.fareDisplay ?: "Set route to estimate",
-                etaDisplay = cell?.etaDisplay ?: if (isInstalled) "Ready to launch" else "Not installed",
+                fareDisplay = cell?.fareDisplay.orEmpty(),
+                etaDisplay = cell?.etaDisplay.orEmpty(),
                 isLiveQuote = isLive,
-                isBestPrice = isLive && (cell?.isBestInCategory == true)
+                isBestPrice = isLive && (cell?.isBestInCategory == true),
+                liveFareText = cell?.liveFareText,
+                liveEtaText = cell?.liveEtaText,
+                estimateRange = cell?.estimateRange
             )
         }
         val cards = if (orderedSelected.size <= 1 && primaryRow != null) {
@@ -306,14 +349,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             orderedSelectedCategories = orderedSelected,
             preferredScanProviders = form.preferredScanProviders,
             visibleProviders = visibleProviders,
+            installedProviders = installed,
             scanTargetCount = scanTargetCount,
             hasAnyInstalledProvider = hasAnyInstalled,
             appearanceMode = form.appearanceMode,
+            languageTag = form.languageTag,
             autoConfirmEnabled = form.autoConfirm,
             isAccessibilityEnabled = form.accessibilityEnabled,
             isFetchingLocation = fetchingLocation,
             providerCards = cards,
             comparisonRows = comparisonRows,
+            bestQuoteSummary = bestQuoteSummary,
             bestOverallSummary = bestOverallSummary,
             automationState = automationState,
             batchScanState = batchScanState,
@@ -326,7 +372,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedCategory = _category.value,
             selectedCategories = _selectedCategories.value,
             preferredScanProviders = _preferredScanProviders.value,
-            appearanceMode = _appearanceMode.value
+            installedProviders = _installedMap.value,
+            appearanceMode = _appearanceMode.value,
+            languageTag = _languageTag.value
         )
     )
 
@@ -363,11 +411,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Returns null when the label was saved (or removed), or an error message if another
      * saved place already uses that label.
      */
-    fun labelSavedLocation(target: LocationPoint, newLabel: String?): String? {
+    fun labelSavedLocation(target: LocationPoint, newLabel: String?): UiText? {
         val cleanLabel = newLabel?.trim()?.takeIf { it.isNotEmpty() }
         return when (val result = locationStorage.updateLocationLabel(target, cleanLabel)) {
             is LocationStorage.LabelUpdateResult.DuplicateLabel -> {
-                "Label \"$cleanLabel\" is already used by ${result.existingOwner.name}."
+                UiText(R.string.banner_duplicate_label, cleanLabel.orEmpty(), result.existingOwner.name)
             }
             is LocationStorage.LabelUpdateResult.Updated -> {
                 applyRecentLocations(result.locations)
@@ -456,6 +504,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         locationStorage.saveAppearanceMode(mode)
     }
 
+    fun canSwitchLanguage(): Boolean =
+        !(_batchScanState.value.isScanning || AutomationStateRepository.automationState.value.isRunning)
+
+    fun setLanguageTag(tag: String): Boolean {
+        if (!canSwitchLanguage()) return false
+        val resolved = AppLanguageCatalog.resolveTag(tag)
+        _languageTag.value = resolved
+        locationStorage.saveLanguageTag(resolved)
+        return true
+    }
+
     fun setAutoConfirmEnabled(enabled: Boolean) {
         _autoConfirm.value = enabled
     }
@@ -468,7 +527,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (point != null) {
                 setPickup(point)
             } else {
-                _bannerMessage.value = "Could not detect current GPS location. Tap Pickup to search."
+                _bannerMessage.value = UiText(R.string.banner_gps_failed)
             }
         }
     }
@@ -481,7 +540,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _fetchingLocation.value = false
             if (gpsPoint == null) {
                 if (_pickup.value == null) {
-                    _bannerMessage.value = "Could not detect current GPS location. Tap Pickup to search."
+                    _bannerMessage.value = UiText(R.string.banner_gps_failed)
                 }
                 return@launch
             }
@@ -502,14 +561,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updatePickupFromPin(latitude: Double, longitude: Double) {
         viewModelScope.launch {
-            val point = locationHelper.reverseGeocodePoint(latitude, longitude, "Pinned Pickup")
+            val point = locationHelper.reverseGeocodePoint(
+                latitude,
+                longitude,
+                appStr(R.string.pinned_pickup)
+            )
             setPickup(point)
         }
     }
 
     fun updateDropoffFromPin(latitude: Double, longitude: Double) {
         viewModelScope.launch {
-            val point = locationHelper.reverseGeocodePoint(latitude, longitude, "Pinned Drop")
+            val point = locationHelper.reverseGeocodePoint(
+                latitude,
+                longitude,
+                appStr(R.string.pinned_drop)
+            )
             setDropoff(point)
         }
     }
@@ -530,7 +597,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val pickup = _pickup.value
         val dropoff = _dropoff.value
         if (pickup == null || dropoff == null) {
-            _bannerMessage.value = "Please select both Pickup and Dropoff locations first."
+            _bannerMessage.value = UiText(R.string.banner_missing_route)
             return ScanAllStartStatus.MISSING_ROUTE
         }
 
@@ -541,14 +608,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val queue = BatchScanPlanner.buildQueue(installed, preferred)
             if (queue.isEmpty()) {
                 _bannerMessage.value = if (installed.values.none { it }) {
-                    "Install Uber, Ola, Rapido, Bharat Taxi, or Namma Yatri to scan live fares."
+                    UiText(R.string.banner_install_apps_to_scan)
                 } else {
-                    "None of your selected default apps are installed. Update your choice in Default Apps."
+                    UiText(R.string.banner_no_default_apps_installed)
                 }
                 return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
             }
         } else if (installed[singleProvider] != true) {
-            _bannerMessage.value = "${singleProvider.displayName} is not installed on this device."
+            _bannerMessage.value = UiText(R.string.banner_provider_not_installed, singleProvider.displayName)
             return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
         }
 
@@ -601,7 +668,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
-                        message = "Skipped ${provider.displayName} (unable to launch)."
+                        message = appStr(R.string.status_scan_skipped, provider.displayName)
                     )
                     continue
                 }
@@ -625,7 +692,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
-                        message = "Timed out scanning ${provider.displayName}; moving to next app."
+                        message = appStr(R.string.status_scan_timeout, provider.displayName)
                     )
                 } else {
                     completedCount++
@@ -641,7 +708,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 AutomationStateRepository.updatePhase(
                     phase = AutomationPhase.IDLE,
                     provider = null,
-                    message = "Scan complete: checked $completedCount of ${queue.size} app(s)."
+                    message = appStr(R.string.status_scan_complete, completedCount, queue.size)
                 )
                 bringAppToForeground()
             }
@@ -700,7 +767,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val pickup = _pickup.value
         val dropoff = _dropoff.value
         if (pickup == null || dropoff == null) {
-            _bannerMessage.value = "Please select both Pickup and Dropoff locations first."
+            _bannerMessage.value = UiText(R.string.banner_missing_route)
             return
         }
 
@@ -723,7 +790,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             AutomationStateRepository.updatePhase(
                 phase = AutomationPhase.IDLE,
                 provider = provider,
-                message = "Opened ${provider.displayName} via deep link (enable Accessibility for auto-fill & fare scan)."
+                message = appStr(R.string.status_launched_deep_link, provider.displayName)
             )
         }
 
@@ -735,19 +802,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         provider == RideProvider.NAMMA_YATRI)
                 ) {
                     _bannerMessage.value =
-                        "Opened ${provider.displayName}. Enable Accessibility Service to auto-fill destination & scan fares."
+                        UiText(R.string.banner_opened_enable_accessibility, provider.displayName)
                 }
             }
             is LaunchResult.OpenedPlayStore -> {
-                AutomationStateRepository.cancelAutomation("${provider.displayName} is not installed; opened Play Store.")
-                _bannerMessage.value = "${provider.displayName} is not installed on this device."
+                AutomationStateRepository.cancelAutomation(
+                    appStr(R.string.status_not_installed_playstore, provider.displayName)
+                )
+                _bannerMessage.value = UiText(R.string.banner_provider_not_installed, provider.displayName)
             }
             is LaunchResult.Failed -> {
                 AutomationStateRepository.cancelAutomation(result.reason)
-                _bannerMessage.value = result.reason
+                _bannerMessage.value = UiText(R.string.banner_unable_to_launch, provider.displayName)
             }
         }
     }
+
+    private fun appStr(resId: Int, vararg args: Any): String =
+        RideSyncApp.localizedContext(getApplication()).getString(resId, *args)
 
     private fun loadInstalledMap(): Map<RideProvider, Boolean> =
         RideProvider.entries.associateWith { appLauncher.isInstalled(it) }
@@ -759,6 +831,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val selectedCategories: Set<RideCategory>,
         val preferredScanProviders: Set<RideProvider>,
         val appearanceMode: AppAppearanceMode,
+        val languageTag: String,
         val autoConfirm: Boolean,
         val accessibilityEnabled: Boolean
     )

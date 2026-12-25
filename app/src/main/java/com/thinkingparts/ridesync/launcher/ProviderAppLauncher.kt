@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import com.thinkingparts.ridesync.R
+import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideProvider
 
@@ -69,7 +71,11 @@ class ProviderAppLauncher(private val context: Context) {
                 context.startActivity(launchIntent)
                 LaunchResult.LaunchedApp(provider, viaDeepLink = false)
             } catch (e: Exception) {
-                LaunchResult.Failed(provider, e.message ?: "Unable to launch ${provider.displayName}")
+                LaunchResult.Failed(
+                    provider,
+                    e.message ?: RideSyncApp.localizedContext(context)
+                        .getString(R.string.banner_unable_to_launch, provider.displayName)
+                )
             }
         }
 
@@ -94,7 +100,11 @@ class ProviderAppLauncher(private val context: Context) {
                 context.startActivity(webIntent)
                 LaunchResult.OpenedPlayStore(provider)
             } catch (e: Exception) {
-                LaunchResult.Failed(provider, e.message ?: "Play Store unavailable")
+                LaunchResult.Failed(
+                    provider,
+                    e.message ?: RideSyncApp.localizedContext(context)
+                        .getString(R.string.play_store_unavailable)
+                )
             }
         }
     }

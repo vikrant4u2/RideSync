@@ -16,6 +16,7 @@
         android:background="@color/brand_outline" />
 
     <TextView
+        android:id="@+id/tvOptionSheetTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/appearance_label"
@@ -24,6 +25,7 @@
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/tvOptionSheetSubtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"

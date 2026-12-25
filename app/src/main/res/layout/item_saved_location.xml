@@ -85,7 +85,7 @@
                 style="@style/Widget.RideSync.Button.Compact.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Set Pickup"
+                android:text="@string/set_pickup"
                 android:textColor="@color/status_success_fg"
                 android:textSize="11.5sp" />
 
@@ -94,7 +94,7 @@
                 style="@style/Widget.RideSync.Button.Compact.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Set Drop"
+                android:text="@string/set_drop"
                 android:textColor="@color/brand_primary"
                 android:textSize="11.5sp" />
 
@@ -108,7 +108,7 @@
                 style="@style/Widget.RideSync.Button.Compact.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Label"
+                android:text="@string/label_action"
                 android:textColor="@color/text_secondary"
                 android:textSize="11.5sp" />
 
@@ -117,7 +117,7 @@
                 style="@style/Widget.RideSync.Button.Compact.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Delete"
+                android:text="@string/delete_action"
                 android:textColor="@color/danger_fg"
                 android:textSize="11.5sp" />
         </LinearLayout>

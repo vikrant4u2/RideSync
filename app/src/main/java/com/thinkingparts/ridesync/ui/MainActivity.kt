@@ -86,9 +86,11 @@ import com.thinkingparts.ridesync.databinding.ItemAppearanceOptionBinding
 import com.thinkingparts.ridesync.databinding.ItemProviderCardBinding
 import com.thinkingparts.ridesync.databinding.ItemSavedLocationBinding
 import com.thinkingparts.ridesync.databinding.ItemScanAppOptionBinding
+import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.model.AppAppearanceMode
+import com.thinkingparts.ridesync.model.AutomationPhase
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
@@ -140,7 +142,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             ensureDeviceLocationEnabled(pendingLocationAction)
         } else {
             pendingLocationAction = LocationAction.NONE
-            Toast.makeText(this, "Location permission denied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.location_permission_denied), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -167,11 +169,13 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
             PlaceAutocompleteActivity.RESULT_ERROR -> {
                 val status = PlaceAutocomplete.getResultStatusFromIntent(data)
-                val reason = "${status?.statusCode ?: "unknown"}: ${status?.statusMessage ?: "Unknown error"}"
+                val reason = "${status?.statusCode ?: getString(R.string.unknown_code)}: ${
+                    status?.statusMessage ?: getString(R.string.unknown_error)
+                }"
                 Log.e("RideSyncPlaces", "Places Autocomplete RESULT_ERROR $reason")
                 Toast.makeText(
                     this,
-                    "Places API error ($reason). Using Geocoder fallback.",
+                    getString(R.string.places_api_error_toast, reason),
                     Toast.LENGTH_LONG
                 ).show()
                 showFallbackSearchDialog(activeSearchTarget, reason)
@@ -220,7 +224,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             exitPinAdjustMode()
         }
         viewModel.setDropoff(dropoff)
-        Toast.makeText(this, "Dropoff set to ${dropoff.displayTitle()}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            getString(R.string.dropoff_set_to_format, dropoff.displayTitle()),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     override fun onResume() {
@@ -262,11 +270,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 when (marker.tag as? SearchTarget) {
                     SearchTarget.PICKUP -> {
                         viewModel.updatePickupFromPin(pos.latitude, pos.longitude)
-                        Toast.makeText(this@MainActivity, "Pickup pin adjusted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.pickup_pin_adjusted), Toast.LENGTH_SHORT).show()
                     }
                     SearchTarget.DROPOFF -> {
                         viewModel.updateDropoffFromPin(pos.latitude, pos.longitude)
-                        Toast.makeText(this@MainActivity, "Drop pin adjusted", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.drop_pin_adjusted), Toast.LENGTH_SHORT).show()
                     }
                     null -> Unit
                 }
@@ -354,6 +362,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnScanAppPrefsShortcut.setOnClickListener { showScanAppsPreferenceDialog() }
         binding.rowAppearance.setOnClickListener { showAppearanceDialog() }
         binding.btnAppearance.setOnClickListener { showAppearanceDialog() }
+        binding.rowLanguage.setOnClickListener { showLanguageDialog() }
+        binding.btnLanguage.setOnClickListener { showLanguageDialog() }
 
         binding.btnScanAll.setOnClickListener {
             if (viewModel.uiState.value.batchScanState.isScanning) {
@@ -367,14 +377,12 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             if (suppressAutoConfirmSwitch) return@setOnCheckedChangeListener
             if (isChecked) {
                 MaterialAlertDialogBuilder(this)
-                    .setTitle("Enable Auto-Confirm Booking?")
-                    .setMessage(
-                        "When enabled, RideSync will automatically tap the final Confirm/Book button inside Uber, Ola, or Rapido after selecting your ride category. Keep this OFF if you prefer to review and tap Book yourself."
-                    )
-                    .setPositiveButton("Enable") { _, _ ->
+                    .setTitle(R.string.auto_confirm_dialog_title)
+                    .setMessage(R.string.auto_confirm_dialog_message)
+                    .setPositiveButton(R.string.enable) { _, _ ->
                         viewModel.setAutoConfirmEnabled(true)
                     }
-                    .setNegativeButton("Cancel") { _, _ ->
+                    .setNegativeButton(R.string.cancel) { _, _ ->
                         suppressAutoConfirmSwitch = true
                         binding.switchAutoConfirm.isChecked = false
                         suppressAutoConfirmSwitch = false
@@ -420,43 +428,52 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun renderState(state: MainUiState) {
         binding.tvPickup.text = state.pickup?.let { "${it.displayTitle()}\n${it.address}" }
-            ?: if (state.isFetchingLocation) "Detecting current GPS..." else getString(R.string.pickup_hint)
+            ?: if (state.isFetchingLocation) getString(R.string.detecting_current_gps) else getString(R.string.pickup_hint)
 
         binding.tvDropoff.text = state.dropoff?.let { "${it.displayTitle()}\n${it.address}" }
             ?: getString(R.string.dropoff_hint)
 
         if (state.distanceKm != null) {
             binding.tvDistanceSummary.visibility = View.VISIBLE
-            binding.tvDistanceSummary.text = "Route distance: ${"%.1f".format(state.distanceKm)} km"
+            binding.tvDistanceSummary.text = getString(R.string.route_distance_format, state.distanceKm)
         } else {
             binding.tvDistanceSummary.visibility = View.GONE
         }
 
         if (state.recentLocations.isNotEmpty()) {
             binding.btnRecentLocations.visibility = View.VISIBLE
-            binding.btnRecentLocations.text = "Saved (${state.recentLocations.size})"
+            binding.btnRecentLocations.text = getString(R.string.saved_count_format, state.recentLocations.size)
         } else {
             binding.btnRecentLocations.visibility = View.GONE
         }
 
         syncCategoryChips(state.selectedCategories)
 
-        val autoBookLabel = if (state.autoConfirmEnabled) "On" else "Off"
+        val autoBookLabel = getString(if (state.autoConfirmEnabled) R.string.status_on else R.string.status_off)
+        val localizedStatus = if (
+            state.automationState.phase == AutomationPhase.IDLE &&
+            state.automationState.logs.isEmpty()
+        ) {
+            getString(R.string.status_ready)
+        } else {
+            state.automationState.statusMessage
+        }
+
         if (state.isAccessibilityEnabled) {
-            binding.tvAccessibilityStatus.text = "Accessibility Automation: Enabled"
+            binding.tvAccessibilityStatus.text = getString(R.string.accessibility_status_enabled)
             binding.tvAccessibilityStatus.setTextColor(getColor(R.color.status_success_fg))
-            binding.btnAccessibilitySettings.text = "Settings"
+            binding.btnAccessibilitySettings.text = getString(R.string.settings_action)
             binding.tvAutomationSummary.text = if (state.automationState.isRunning) {
-                state.automationState.statusMessage
+                localizedStatus
             } else {
-                "Automation: Enabled · Auto-Book: $autoBookLabel"
+                getString(R.string.automation_summary_enabled_format, autoBookLabel)
             }
             binding.tvAutomationSummary.setTextColor(getColor(R.color.status_success_fg))
         } else {
-            binding.tvAccessibilityStatus.text = "Accessibility Automation: Off (Deep-link only)"
+            binding.tvAccessibilityStatus.text = getString(R.string.accessibility_status_off)
             binding.tvAccessibilityStatus.setTextColor(getColor(R.color.status_warn_fg))
             binding.btnAccessibilitySettings.text = getString(R.string.enable_accessibility)
-            binding.tvAutomationSummary.text = "Automation: Off · Auto-Book: $autoBookLabel"
+            binding.tvAutomationSummary.text = getString(R.string.automation_summary_off_format, autoBookLabel)
             binding.tvAutomationSummary.setTextColor(getColor(R.color.status_warn_fg))
         }
 
@@ -464,28 +481,35 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         binding.btnStopAutomation.visibility =
             if (state.automationState.isRunning) View.VISIBLE else View.GONE
-        binding.tvAutomationStatus.text = state.automationState.statusMessage
+        binding.tvAutomationStatus.text = localizedStatus
 
         val hasAnyInstalled = state.hasAnyInstalledProvider
         val totalProviders = RideProvider.entries.size
         val preferredCount = state.preferredScanProviders.size
         val scanTargetCount = state.scanTargetCount
         val scanState = state.batchScanState
+        val isBusy = scanState.isScanning || state.automationState.isRunning
 
         binding.tvScanAppsSummary.text = formatScanAppsSummary(state.preferredScanProviders, scanTargetCount)
-        binding.tvAppearanceSummary.text = state.appearanceMode.displayName
+        binding.tvAppearanceSummary.text = state.appearanceMode.localizedLabel(this)
+        binding.tvLanguageSummary.text = AppLanguageCatalog.findByTag(state.languageTag).nativeName
+        binding.btnLanguage.alpha = if (isBusy) 0.5f else 1f
         binding.btnScanAppPrefsShortcut.visibility = if (scanState.isScanning) View.GONE else View.VISIBLE
-        binding.btnScanAppPrefsShortcut.text = "Apps ($preferredCount/$totalProviders)"
+        binding.btnScanAppPrefsShortcut.text = getString(R.string.apps_shortcut_format, preferredCount, totalProviders)
 
         binding.btnScanAll.text = when {
             scanState.isScanning -> {
-                val activeName = scanState.currentProvider?.displayName ?: "App"
-                "Scanning ${scanState.currentIndex}/${scanState.totalCount} ($activeName) · Tap to Stop"
+                val activeName = scanState.currentProvider?.displayName ?: getString(R.string.generic_app_name)
+                getString(R.string.scan_progress_format, scanState.currentIndex, scanState.totalCount, activeName)
             }
-            preferredCount < totalProviders && scanTargetCount > 0 -> "Scan Selected Apps ($scanTargetCount)"
-            hasAnyInstalled && scanTargetCount == 0 -> "Scan Apps (0 installed)"
-            hasAnyInstalled -> "Scan All Apps ($scanTargetCount)"
-            else -> "Scan All Apps"
+            preferredCount < totalProviders && scanTargetCount > 0 ->
+                getString(R.string.scan_selected_apps_count, scanTargetCount)
+            hasAnyInstalled && scanTargetCount == 0 ->
+                getString(R.string.scan_apps_zero_installed)
+            hasAnyInstalled ->
+                getString(R.string.scan_all_apps_count, scanTargetCount)
+            else ->
+                getString(R.string.scan_all_apps)
         }
 
         renderProviderResults(state)
@@ -498,14 +522,16 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         state.userBannerMessage?.let { msg ->
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, msg.resolve(this), Toast.LENGTH_LONG).show()
             viewModel.clearBanner()
         }
     }
 
     private fun updateAutomationSectionVisibility() {
         binding.layoutAutomationBody.visibility = if (isAutomationExpanded) View.VISIBLE else View.GONE
-        binding.tvAutomationToggle.text = if (isAutomationExpanded) "Hide ▴" else "Options ▾"
+        binding.tvAutomationToggle.text = getString(
+            if (isAutomationExpanded) R.string.options_toggle_hide else R.string.options_toggle_show
+        )
     }
 
     private fun categoryChipMap(): Map<RideCategory, Chip> = mapOf(
@@ -578,7 +604,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             gravity = Gravity.CENTER_VERTICAL
         }
         val titleTv = TextView(this).apply {
-            text = "All Results (${state.comparisonRows.size} ride types)"
+            text = resources.getQuantityString(
+                R.plurals.all_results_title,
+                state.comparisonRows.size,
+                state.comparisonRows.size
+            )
             setTextColor(getColor(R.color.text_primary))
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
@@ -587,7 +617,29 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         titleRow.addView(titleTv)
         root.addView(titleRow)
 
-        state.bestOverallSummary?.let { summary ->
+        val localizedBestSummary = state.bestQuoteSummary?.let { summary ->
+            val catName = summary.category.fullLabel(this)
+            if (summary.liveFareText != null) {
+                getString(
+                    R.string.best_live_fare_format,
+                    summary.provider.displayName,
+                    catName,
+                    summary.liveFareText
+                )
+            } else {
+                summary.estimateRange?.let { est ->
+                    getString(
+                        R.string.lowest_estimate_format,
+                        summary.provider.displayName,
+                        catName,
+                        est.minInr,
+                        est.maxInr
+                    )
+                }
+            }
+        }
+
+        localizedBestSummary?.let { summary ->
             val bestBanner = TextView(this).apply {
                 text = summary
                 setTextColor(getColor(R.color.status_success_fg))
@@ -631,7 +683,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             setPadding(0, dp(8), 0, dp(6))
         }
         header.addView(TextView(this).apply {
-            text = "Type"
+            text = getString(R.string.comparison_col_type)
             setTextColor(getColor(R.color.text_secondary))
             textSize = 10.5f
             setTypeface(null, Typeface.BOLD)
@@ -677,7 +729,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             setPadding(0, dp(6), 0, dp(6))
         }
         val catLabel = TextView(this).apply {
-            text = shortCategoryLabel(row.category)
+            text = row.category.shortLabel(this@MainActivity)
             setTextColor(getColor(R.color.text_primary))
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
@@ -722,14 +774,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val subTv = TextView(this).apply {
                 text = when {
                     cell.isLiveQuote -> {
-                        val formattedEta = cell.etaDisplay
+                        val formattedEta = (cell.liveEtaText ?: cell.etaDisplay)
                             .replace(Regex("""\s*(?:minutes?|mins?)\b""", RegexOption.IGNORE_CASE), "m")
                             .trim()
-                        if (formattedEta.isNotEmpty()) "$formattedEta · LIVE" else "LIVE"
+                        if (formattedEta.isNotEmpty()) {
+                            getString(R.string.live_eta_short_format, formattedEta)
+                        } else {
+                            getString(R.string.live_short_badge)
+                        }
                     }
-                    cell.isInstalled && cell.compactFareDisplay != "--" -> "Est."
-                    !cell.isInstalled -> "Install"
-                    else -> "Tap"
+                    cell.isInstalled && cell.compactFareDisplay != "--" -> getString(R.string.estimate_short)
+                    !cell.isInstalled -> getString(R.string.install_app)
+                    else -> getString(R.string.tap_short)
                 }
                 gravity = Gravity.CENTER
                 textSize = 9.5f
@@ -751,7 +807,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             setPadding(0, dp(8), 0, 0)
         }
         val hintTv = TextView(this).apply {
-            text = "Tap any fare cell to open/book · Or scan one app:"
+            text = getString(R.string.comparison_footer_hint)
             setTextColor(getColor(R.color.text_secondary))
             textSize = 11f
         }
@@ -773,7 +829,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     null,
                     com.google.android.material.R.attr.materialButtonOutlinedStyle
                 ).apply {
-                    text = "Scan ${card.provider.displayName}"
+                    text = getString(R.string.scan_provider_format, card.provider.displayName)
                     textSize = 11f
                     isEnabled = card.isInstalled
                     insetTop = 0
@@ -805,14 +861,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         RideProvider.NAMMA_YATRI -> getColor(R.color.namma_yatri_brand)
     }
 
-    private fun shortCategoryLabel(category: RideCategory): String = when (category) {
-        RideCategory.BIKE -> "Bike"
-        RideCategory.AUTO -> "Auto"
-        RideCategory.MINI -> "Mini / Go"
-        RideCategory.SEDAN -> "Sedan"
-        RideCategory.SUV -> "SUV"
-    }
-
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
@@ -822,23 +870,31 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         cards.forEach { card ->
             val itemBinding = ItemProviderCardBinding.inflate(inflater, binding.containerProviders, false)
             itemBinding.tvProviderName.text = card.provider.displayName
-            itemBinding.tvFare.text = if (card.isLiveQuote) {
-                "${card.fareDisplay} (Live)"
-            } else {
-                card.fareDisplay
+            itemBinding.tvFare.text = when {
+                card.isLiveQuote && !card.liveFareText.isNullOrBlank() ->
+                    getString(R.string.live_fare_suffix_format, card.liveFareText)
+                card.isLiveQuote ->
+                    getString(R.string.live_fare_suffix_format, card.fareDisplay)
+                card.estimateRange != null ->
+                    getString(R.string.fare_estimate_range, card.estimateRange.minInr, card.estimateRange.maxInr)
+                else ->
+                    getString(R.string.set_route_to_estimate)
             }
-            itemBinding.tvEta.text = card.etaDisplay
-            itemBinding.tvEta.visibility = if (card.etaDisplay.isBlank()) View.GONE else View.VISIBLE
+            val etaDisplay = when {
+                card.isLiveQuote -> card.liveEtaText.orEmpty()
+                card.isInstalled -> getString(R.string.ready_to_launch)
+                else -> getString(R.string.not_installed)
+            }
+            itemBinding.tvEta.text = etaDisplay
+            itemBinding.tvEta.visibility = if (etaDisplay.isBlank()) View.GONE else View.VISIBLE
             itemBinding.tvBestBadge.visibility = if (card.isBestPrice) View.VISIBLE else View.GONE
 
             itemBinding.viewBrandDot.setBackgroundColor(providerBrandColor(card.provider))
 
             itemBinding.btnScan.isEnabled = card.isInstalled
-            itemBinding.btnBook.text = if (card.isInstalled) {
-                getString(R.string.book_ride)
-            } else {
-                "Install"
-            }
+            itemBinding.btnBook.text = getString(
+                if (card.isInstalled) R.string.book_ride else R.string.install_app
+            )
 
             itemBinding.btnScan.setOnClickListener { handleScanTrigger(card.provider) }
             itemBinding.btnBook.setOnClickListener { viewModel.bookProviderRide(card.provider) }
@@ -872,16 +928,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     ) {
         val sheet = BottomSheetDialog(this)
         val sheetBinding = DialogLocationQuickSearchBinding.inflate(layoutInflater)
-        sheetBinding.tvQuickSearchTitle.text = if (target == SearchTarget.PICKUP) {
-            "Set Pickup Location"
-        } else {
-            "Set Dropoff Location"
-        }
-        sheetBinding.tvSearchNewHint.text = if (target == SearchTarget.PICKUP) {
-            "Search pickup address or place…"
-        } else {
-            "Search destination or place…"
-        }
+        sheetBinding.tvQuickSearchTitle.text = getString(
+            if (target == SearchTarget.PICKUP) R.string.set_pickup_location_title
+            else R.string.set_dropoff_location_title
+        )
+        sheetBinding.tvSearchNewHint.text = getString(
+            if (target == SearchTarget.PICKUP) R.string.search_pickup_address_hint
+            else R.string.search_dropoff_address_hint
+        )
 
         sheetBinding.cardSearchNewPlace.setOnClickListener {
             sheet.dismiss()
@@ -982,22 +1036,22 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     val fallbackName = prediction.getPrimaryText(null).toString()
                     val fallbackAddress = prediction.getFullText(null).toString()
                     val point = LocationPoint(
-                        name = place.displayName ?: fallbackName.ifBlank { "Selected Place" },
+                        name = place.displayName ?: fallbackName.ifBlank { getString(R.string.selected_place_fallback) },
                         address = place.formattedAddress ?: fallbackAddress.ifBlank { fallbackName },
                         latitude = latLng.latitude,
                         longitude = latLng.longitude
                     )
                     applySearchResult(point)
                 } else {
-                    showFallbackSearchDialog(activeSearchTarget, "Selected place has no coordinates")
+                    showFallbackSearchDialog(activeSearchTarget, getString(R.string.selected_place_no_coords))
                 }
             }
             .addOnFailureListener { error ->
-                val reason = error.localizedMessage ?: "Place details lookup failed"
+                val reason = error.localizedMessage ?: getString(R.string.place_lookup_failed)
                 Log.e("RideSyncPlaces", "Places fetchPlace failed: $reason", error)
                 Toast.makeText(
                     this,
-                    "Places API error ($reason). Using Geocoder fallback.",
+                    getString(R.string.places_api_error_toast, reason),
                     Toast.LENGTH_LONG
                 ).show()
                 showFallbackSearchDialog(activeSearchTarget, reason)
@@ -1007,7 +1061,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun showFallbackSearchDialog(target: SearchTarget, placesError: String? = null) {
         val labeledPlaces = LocationPointCodec.labeledPlaces(viewModel.uiState.value.recentLocations)
         val input = EditText(this).apply {
-            hint = if (target == SearchTarget.PICKUP) "Enter pickup area or address" else "Enter destination address"
+            hint = getString(
+                if (target == SearchTarget.PICKUP) R.string.enter_pickup_hint else R.string.enter_dropoff_hint
+            )
             setPadding(48, 32, 48, 32)
         }
         val container = LinearLayout(this).apply {
@@ -1015,17 +1071,19 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         val message = if (placesError != null) {
-            "Google Places API error ($placesError). Using Android Geocoder fallback."
+            getString(R.string.fallback_places_error_message, placesError)
         } else {
-            "Using Android Geocoder fallback (add MAPS_API_KEY in local.properties for Google Places Autocomplete)."
+            getString(R.string.fallback_no_key_message)
         }
 
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (target == SearchTarget.PICKUP) "Search Pickup" else "Search Dropoff")
+            .setTitle(
+                if (target == SearchTarget.PICKUP) R.string.search_pickup_title else R.string.search_dropoff_title
+            )
             .setMessage(message)
             .setView(container)
-            .setPositiveButton("Search", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(R.string.search_action, null)
+            .setNegativeButton(R.string.cancel, null)
             .create()
 
         if (labeledPlaces.isNotEmpty()) {
@@ -1055,7 +1113,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 lifecycleScope.launch {
                     val matches = viewModel.searchFallbackLocations(query)
                     if (matches.isEmpty()) {
-                        Toast.makeText(this@MainActivity, "No matching places found", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.no_matching_places),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     } else {
                         dialog.dismiss()
                         showMatchPickerDialog(matches)
@@ -1069,7 +1131,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun showMatchPickerDialog(matches: List<LocationPoint>) {
         val labels = matches.map { "${it.name}\n${it.address}" }.toTypedArray()
         MaterialAlertDialogBuilder(this)
-            .setTitle("Select Location")
+            .setTitle(R.string.select_location_title)
             .setItems(labels) { _, which ->
                 applySearchResult(matches[which])
             }
@@ -1097,7 +1159,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             map.addMarker(
                 MarkerOptions()
                     .position(pickupLatLng)
-                    .title("Pickup: ${pickup.displayTitle()}")
+                    .title(getString(R.string.marker_pickup_title, pickup.displayTitle()))
                     .draggable(true)
                     .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN))
             )?.tag = SearchTarget.PICKUP
@@ -1109,7 +1171,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             map.addMarker(
                 MarkerOptions()
                     .position(dropoffLatLng)
-                    .title("Drop: ${dropoff.displayTitle()}")
+                    .title(getString(R.string.marker_drop_title, dropoff.displayTitle()))
                     .draggable(true)
                     .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED))
             )?.tag = SearchTarget.DROPOFF
@@ -1139,18 +1201,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun showLogsDialog() {
         val logs = viewModel.uiState.value.automationState.logs
-        val message = if (logs.isEmpty()) "No automation events yet." else logs.joinToString("\n")
+        val message = if (logs.isEmpty()) getString(R.string.automation_log_empty) else logs.joinToString("\n")
         MaterialAlertDialogBuilder(this)
-            .setTitle("Automation Activity Log")
+            .setTitle(R.string.automation_log_title)
             .setMessage(message)
-            .setPositiveButton("Close", null)
+            .setPositiveButton(R.string.close, null)
             .show()
     }
 
     private fun showRecentLocationsDialog() {
         val recent = viewModel.uiState.value.recentLocations
         if (recent.isEmpty()) {
-            Toast.makeText(this, "No saved locations yet.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.no_saved_locations), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -1162,7 +1224,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 sheet.dismiss()
                 return
             }
-            sheetBinding.tvSavedSubtitle.text = "${items.size} saved places · Tap an action below"
+            sheetBinding.tvSavedSubtitle.text = resources.getQuantityString(
+                R.plurals.saved_locations_subtitle,
+                items.size,
+                items.size
+            )
             sheetBinding.containerSavedLocations.removeAllViews()
             items.forEach { point ->
                 val itemBinding = ItemSavedLocationBinding.inflate(
@@ -1171,7 +1237,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     false
                 )
                 val hasLabel = !point.label.isNullOrBlank()
-                itemBinding.tvLocationBadge.text = if (hasLabel) point.label else "Recent"
+                itemBinding.tvLocationBadge.text = if (hasLabel) point.label else getString(R.string.recent_badge)
                 itemBinding.tvLocationBadge.setBackgroundResource(
                     if (hasLabel) R.drawable.bg_label_pill else R.drawable.bg_recent_pill
                 )
@@ -1180,7 +1246,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 )
                 itemBinding.tvLocationName.text = point.name
                 itemBinding.tvLocationAddress.text = point.address
-                itemBinding.btnEditLabel.text = if (hasLabel) "Edit" else "Label"
+                itemBinding.btnEditLabel.text = getString(
+                    if (hasLabel) R.string.edit_action else R.string.label_action
+                )
 
                 itemBinding.cardSavedLocation.setOnClickListener {
                     sheet.dismiss()
@@ -1200,7 +1268,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
                 itemBinding.btnDeletePlace.setOnClickListener {
                     viewModel.deleteSavedLocation(point)
-                    Toast.makeText(this, "Deleted ${point.displayTitle()}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.deleted_place_format, point.displayTitle()),
+                        Toast.LENGTH_SHORT
+                    ).show()
                     renderItems(items.filterNot { it == point })
                 }
 
@@ -1224,16 +1296,16 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     ): String {
         val total = RideProvider.entries.size
         return if (preferred.size == total) {
-            "All $total apps · $scanTargetCount installed to scan"
+            getString(R.string.scan_apps_summary_all, total, scanTargetCount)
         } else {
             val names = RideProvider.entries.filter { it in preferred }.joinToString(", ") { it.displayName }
-            "$names ($scanTargetCount installed)"
+            getString(R.string.scan_apps_summary_selected, names, scanTargetCount)
         }
     }
 
     private fun showScanAppsPreferenceDialog() {
         val state = viewModel.uiState.value
-        val installedByProvider = state.providerCards.associate { it.provider to it.isInstalled }
+        val installedByProvider = state.installedProviders
         val draftSelected = state.preferredScanProviders.toMutableSet()
 
         val sheet = BottomSheetDialog(this)
@@ -1253,22 +1325,28 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                         suppressSwitchEvents = false
                     }
                 }
-                statusByProvider[provider]?.text = when {
-                    isInstalled && isSelected -> "Installed · Included in Scan"
-                    isInstalled -> "Installed · Skipped by default"
-                    isSelected -> "Not installed · Selected as default"
-                    else -> "Not installed"
-                }
+                statusByProvider[provider]?.text = getString(
+                    when {
+                        isInstalled && isSelected -> R.string.app_status_installed_included
+                        isInstalled -> R.string.app_status_installed_skipped
+                        isSelected -> R.string.app_status_not_installed_selected
+                        else -> R.string.app_status_not_installed
+                    }
+                )
             }
             val selectedCount = draftSelected.size
             val installedSelected = draftSelected.count { installedByProvider[it] == true }
-            sheetBinding.tvScanAppsSheetSubtitle.text =
-                "$selectedCount of ${RideProvider.entries.size} selected · $installedSelected ready to scan"
+            sheetBinding.tvScanAppsSheetSubtitle.text = getString(
+                R.string.scan_apps_sheet_subtitle,
+                selectedCount,
+                RideProvider.entries.size,
+                installedSelected
+            )
         }
 
         fun toggleProvider(provider: RideProvider, checked: Boolean) {
             if (!checked && draftSelected.size <= 1 && provider in draftSelected) {
-                Toast.makeText(this, "Keep at least one default app selected.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.keep_one_app_toast), Toast.LENGTH_SHORT).show()
                 updateRowVisuals()
                 return
             }
@@ -1317,26 +1395,38 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         sheet.show()
     }
 
-    private fun showAppearanceDialog() {
-        val currentMode = viewModel.uiState.value.appearanceMode
+    private data class PickerOption<T>(
+        val value: T,
+        val title: String,
+        val subtitle: String? = null
+    )
+
+    private fun <T> showOptionPickerSheet(
+        title: String,
+        subtitle: String,
+        options: List<PickerOption<T>>,
+        selectedValue: T,
+        onSelected: (T) -> Unit
+    ) {
         val sheet = BottomSheetDialog(this)
         val sheetBinding = DialogAppearanceBinding.inflate(layoutInflater)
+        sheetBinding.tvOptionSheetTitle.text = title
+        sheetBinding.tvOptionSheetSubtitle.text = subtitle
 
-        val optionMeta = listOf(
-            AppAppearanceMode.LIGHT to "Always use the bright light theme",
-            AppAppearanceMode.DARK to "Easy on the eyes in low light",
-            AppAppearanceMode.SYSTEM to "Match your phone's system Dark Mode setting"
-        )
-
-        optionMeta.forEach { (mode, subtitle) ->
+        options.forEach { option ->
             val optionBinding = ItemAppearanceOptionBinding.inflate(
                 layoutInflater,
                 sheetBinding.containerAppearanceOptions,
                 false
             )
-            val isSelected = mode == currentMode
-            optionBinding.tvOptionTitle.text = mode.displayName
-            optionBinding.tvOptionSubtitle.text = subtitle
+            val isSelected = option.value == selectedValue
+            optionBinding.tvOptionTitle.text = option.title
+            if (option.subtitle.isNullOrBlank()) {
+                optionBinding.tvOptionSubtitle.visibility = View.GONE
+            } else {
+                optionBinding.tvOptionSubtitle.visibility = View.VISIBLE
+                optionBinding.tvOptionSubtitle.text = option.subtitle
+            }
             optionBinding.tvSelectedBadge.visibility = if (isSelected) View.VISIBLE else View.GONE
             optionBinding.cardAppearanceOption.strokeColor = getColor(
                 if (isSelected) R.color.brand_primary else R.color.brand_outline
@@ -1345,9 +1435,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
             optionBinding.cardAppearanceOption.setOnClickListener {
                 sheet.dismiss()
-                if (mode != currentMode) {
-                    viewModel.setAppearanceMode(mode)
-                    RideSyncApp.applyAppearanceMode(mode)
+                if (!isSelected) {
+                    onSelected(option.value)
                 }
             }
             sheetBinding.containerAppearanceOptions.addView(optionBinding.root)
@@ -1357,12 +1446,62 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         sheet.show()
     }
 
+    private fun showAppearanceDialog() {
+        val currentMode = viewModel.uiState.value.appearanceMode
+        val options = AppAppearanceMode.entries.map { mode ->
+            PickerOption(
+                value = mode,
+                title = mode.localizedLabel(this),
+                subtitle = mode.localizedDescription(this)
+            )
+        }
+        showOptionPickerSheet(
+            title = getString(R.string.appearance_label),
+            subtitle = getString(R.string.appearance_subtitle),
+            options = options,
+            selectedValue = currentMode
+        ) { mode ->
+            viewModel.setAppearanceMode(mode)
+            RideSyncApp.applyAppearanceMode(mode)
+        }
+    }
+
+    private fun showLanguageDialog() {
+        if (!viewModel.canSwitchLanguage()) {
+            Toast.makeText(this, getString(R.string.language_switch_blocked_busy), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val currentTag = AppLanguageCatalog.resolveTag(viewModel.uiState.value.languageTag)
+        val options = AppLanguageCatalog.supported.map { language ->
+            PickerOption(
+                value = language.tag,
+                title = language.nativeName,
+                subtitle = null
+            )
+        }
+        showOptionPickerSheet(
+            title = getString(R.string.language_label),
+            subtitle = getString(R.string.language_subtitle),
+            options = options,
+            selectedValue = currentTag
+        ) { tag ->
+            if (!viewModel.canSwitchLanguage()) {
+                Toast.makeText(this, getString(R.string.language_switch_blocked_busy), Toast.LENGTH_SHORT).show()
+                return@showOptionPickerSheet
+            }
+            if (viewModel.setLanguageTag(tag)) {
+                RideSyncApp.applyLanguageTag(tag)
+            }
+        }
+    }
+
     private fun showSavedPlaceActionsDialog(chosen: LocationPoint) {
         val actions = arrayOf(
-            "Set as Dropoff",
-            "Set as Pickup",
-            if (chosen.label.isNullOrBlank()) "Add Label" else "Edit Label (${chosen.label})",
-            "Delete Saved Place"
+            getString(R.string.action_set_dropoff),
+            getString(R.string.action_set_pickup),
+            if (chosen.label.isNullOrBlank()) getString(R.string.action_add_label)
+            else getString(R.string.action_edit_label_format, chosen.label),
+            getString(R.string.action_delete_place)
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(chosen.displayTitle())
@@ -1373,11 +1512,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     2 -> showEditLabelDialog(chosen)
                     3 -> {
                         viewModel.deleteSavedLocation(chosen)
-                        Toast.makeText(this, "Deleted ${chosen.displayTitle()}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            this,
+                            getString(R.string.deleted_place_format, chosen.displayTitle()),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -1387,12 +1530,17 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val padV = (8 * density).toInt()
 
         val input = EditText(this).apply {
-            hint = "Custom label (e.g. Home, Work, Gym)"
+            hint = getString(R.string.label_input_hint)
             setText(point.label.orEmpty())
             setSelection(text.length)
         }
 
-        val presets = listOf("Home", "Work", "Gym", "Airport")
+        val presets = listOf(
+            getString(R.string.label_preset_home),
+            getString(R.string.label_preset_work),
+            getString(R.string.label_preset_gym),
+            getString(R.string.label_preset_airport)
+        )
         val chipGroup = ChipGroup(this).apply {
             isSingleSelection = false
             presets.forEach { preset ->
@@ -1415,14 +1563,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         val builder = MaterialAlertDialogBuilder(this)
-            .setTitle("Label Saved Place")
+            .setTitle(R.string.label_dialog_title)
             .setMessage(point.name)
             .setView(container)
-            .setPositiveButton("Save", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
 
         if (!point.label.isNullOrBlank()) {
-            builder.setNeutralButton("Remove Label") { _, _ ->
+            builder.setNeutralButton(R.string.remove_label) { _, _ ->
                 viewModel.labelSavedLocation(point, null)
             }
         }
@@ -1431,7 +1579,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val error = viewModel.labelSavedLocation(point, input.text.toString())
                 if (error != null) {
-                    input.error = error
+                    input.error = error.resolve(this)
                 } else {
                     dialog.dismiss()
                 }
@@ -1550,7 +1698,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val action = pendingScanAction
         pendingScanAction = null
         if (action != null && MainViewModel.isAccessibilityServiceEnabled(this)) {
-            Toast.makeText(this, "Accessibility enabled! Starting scan…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.accessibility_enabled_toast), Toast.LENGTH_SHORT).show()
             when (action) {
                 PendingScanAction.ScanAll -> executeScan(null)
                 is PendingScanAction.SingleProvider -> executeScan(action.provider)
@@ -1636,14 +1784,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         activePinTarget = target
         pendingPinPoint = null
 
-        binding.btnAdjustPins.text = "Done"
+        binding.btnAdjustPins.text = getString(R.string.done)
         binding.pinCrosshairContainer.visibility = View.VISIBLE
         binding.cardPinAdjustBar.visibility = View.VISIBLE
         setExpandedMapMode(true)
 
         val isPickup = target == SearchTarget.PICKUP
-        binding.btnTogglePinTarget.text = if (isPickup) "Pickup" else "Drop"
-        binding.btnConfirmPin.text = if (isPickup) "Set Pickup" else "Set Drop"
+        binding.btnTogglePinTarget.text = getString(
+            if (isPickup) R.string.pin_target_pickup else R.string.pin_target_drop
+        )
+        binding.btnConfirmPin.text = getString(
+            if (isPickup) R.string.set_pickup else R.string.set_drop
+        )
         val pinColor = Color.parseColor(if (isPickup) "#16A34A" else "#DC2626")
         ImageViewCompat.setImageTintList(binding.ivCrosshairPin, ColorStateList.valueOf(pinColor))
 
@@ -1673,7 +1825,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         pendingPinPoint = null
         mapBottomPaddingPx = 0
 
-        binding.btnAdjustPins.text = "Adjust Pin"
+        binding.btnAdjustPins.text = getString(R.string.adjust_pin)
         binding.pinCrosshairContainer.visibility = View.GONE
         binding.cardPinAdjustBar.visibility = View.GONE
         setExpandedMapMode(false)
@@ -1686,15 +1838,19 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun refreshPinPreview(latLng: LatLng) {
         val coordText = "${"%.5f".format(latLng.latitude)}, ${"%.5f".format(latLng.longitude)}"
-        val prefix = if (activePinTarget == SearchTarget.PICKUP) "Pickup" else "Drop"
-        binding.tvPinPreview.text = "Move map ($prefix): $coordText"
+        val prefix = getString(
+            if (activePinTarget == SearchTarget.PICKUP) R.string.pin_target_pickup else R.string.pin_target_drop
+        )
+        binding.tvPinPreview.text = getString(R.string.pin_moving_coords_format, prefix, coordText)
 
         pinResolveJob?.cancel()
         pinResolveJob = lifecycleScope.launch {
             val resolved = viewModel.resolveMapPin(
                 latitude = latLng.latitude,
                 longitude = latLng.longitude,
-                fallbackTitle = if (activePinTarget == SearchTarget.PICKUP) "Pinned Pickup" else "Pinned Drop"
+                fallbackTitle = getString(
+                    if (activePinTarget == SearchTarget.PICKUP) R.string.pinned_pickup else R.string.pinned_drop
+                )
             )
             pendingPinPoint = resolved
             binding.tvPinPreview.text = resolved.address.ifBlank { resolved.name }
@@ -1726,7 +1882,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         Toast.makeText(
             this,
-            if (targetMode == SearchTarget.PICKUP) "Pickup pin updated" else "Drop pin updated",
+            getString(
+                if (targetMode == SearchTarget.PICKUP) R.string.pickup_pin_updated else R.string.drop_pin_updated
+            ),
             Toast.LENGTH_SHORT
         ).show()
         exitPinAdjustMode()
