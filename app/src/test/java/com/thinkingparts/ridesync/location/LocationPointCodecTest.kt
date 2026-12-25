@@ -2,6 +2,7 @@ package com.thinkingparts.ridesync.location
 
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
+import com.thinkingparts.ridesync.model.RideProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -160,5 +161,17 @@ class LocationPointCodecTest {
 
         val labeled = LocationPointCodec.labeledPlaces(listOf(home, unlabeled, blankLabel, work))
         assertEquals(listOf(home, work), labeled)
+    }
+
+    @Test
+    fun `decodeProviders defaults to all providers and round-trips custom selection`() {
+        assertEquals(RideProvider.entries.toSet(), LocationStorage.decodeProviders(null))
+        assertEquals(RideProvider.entries.toSet(), LocationStorage.decodeProviders("   "))
+        assertEquals(RideProvider.entries.toSet(), LocationStorage.decodeProviders("UNKNOWN_APP"))
+
+        val selected = setOf(RideProvider.NAMMA_YATRI, RideProvider.UBER)
+        val encoded = LocationStorage.encodeProviders(selected)
+        assertEquals("UBER,NAMMA_YATRI", encoded)
+        assertEquals(selected, LocationStorage.decodeProviders(encoded))
     }
 }

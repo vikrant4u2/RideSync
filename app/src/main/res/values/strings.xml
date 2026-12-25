@@ -19,6 +19,7 @@
     <string name="accessibility_disclosure_message">RideSync uses Android\'s AccessibilityService API (\"RideSync Ride Automation\") only when you start a scan or booking from RideSync.\n\nWhat it accesses on your device:\n• Visible route inputs, ride categories, fares, and ETAs inside Uber, Ola, Rapido, Bharat Taxi, and Namma Yatri so RideSync can compare quotes and pre-select your chosen ride option.\n\nHow it handles data:\n• All automation runs locally on your device. No screen contents, credentials, messages, or personal data are collected or sent off your device.\n• You can still launch ride apps manually without enabling this, or turn it off anytime in Android Accessibility Settings.</string>
     <string name="agree_open_settings">Agree &amp; Open Settings</string>
     <string name="decline">Decline</string>
+    <string name="cancel">Cancel</string>
     <string name="search_location_title">Search Location</string>
     <string name="search_new_address_hint">Search new address or place…</string>
     <string name="quick_access_labeled_places">QUICK ACCESS · LABELED PLACES</string>
@@ -37,6 +38,11 @@
     <string name="accessibility_pip_step_2">RideSync Ride Automation</string>
     <string name="accessibility_pip_step_3">Turn ON → Tap Allow</string>
     <string name="auto_confirm_label">Auto-Confirm Booking</string>
+    <string name="default_scan_apps_label">Default Apps to Scan</string>
+    <string name="default_scan_apps_subtitle">Choose which apps run automatically when you tap Scan</string>
+    <string name="choose_apps">Choose</string>
+    <string name="select_all">Select All</string>
+    <string name="save_preference">Save Preference</string>
     <string name="view_logs">Logs</string>
     <string name="stop_automation">Stop</string>
     <string name="scan_fare">Scan</string>

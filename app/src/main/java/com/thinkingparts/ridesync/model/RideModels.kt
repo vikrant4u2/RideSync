@@ -122,8 +122,11 @@ data class BatchScanState(
 )
 
 object BatchScanPlanner {
-    fun buildQueue(installedMap: Map<RideProvider, Boolean>): List<RideProvider> =
-        RideProvider.entries.filter { installedMap[it] == true }
+    fun buildQueue(
+        installedMap: Map<RideProvider, Boolean>,
+        preferredProviders: Set<RideProvider> = RideProvider.entries.toSet()
+    ): List<RideProvider> =
+        RideProvider.entries.filter { installedMap[it] == true && it in preferredProviders }
 }
 
 enum class AutomationPhase {

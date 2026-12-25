@@ -3,6 +3,7 @@ package com.thinkingparts.ridesync.location
 import android.content.Context
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
+import com.thinkingparts.ridesync.model.RideProvider
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -236,6 +237,14 @@ class LocationStorage(context: Context) {
     fun loadSelectedCategories(): Set<RideCategory> =
         decodeCategories(prefs.getString(KEY_SELECTED_CATEGORIES, null), fallback = loadLastCategory())
 
+    fun savePreferredScanProviders(providers: Set<RideProvider>) {
+        val safe = providers.ifEmpty { RideProvider.entries.toSet() }
+        prefs.edit().putString(KEY_PREFERRED_SCAN_PROVIDERS, encodeProviders(safe)).apply()
+    }
+
+    fun loadPreferredScanProviders(): Set<RideProvider> =
+        decodeProviders(prefs.getString(KEY_PREFERRED_SCAN_PROVIDERS, null))
+
     fun clearAll() {
         prefs.edit()
             .remove(KEY_LAST_PICKUP)
@@ -251,6 +260,7 @@ class LocationStorage(context: Context) {
         private const val KEY_RECENT_LOCATIONS = "recent_locations"
         private const val KEY_LAST_CATEGORY = "last_ride_category"
         private const val KEY_SELECTED_CATEGORIES = "selected_ride_categories"
+        private const val KEY_PREFERRED_SCAN_PROVIDERS = "preferred_scan_providers"
 
         fun decodeCategory(raw: String?): RideCategory =
             RideCategory.entries.firstOrNull { it.name == raw } ?: RideCategory.AUTO
@@ -264,6 +274,17 @@ class LocationStorage(context: Context) {
                 .mapNotNull { token -> RideCategory.entries.firstOrNull { it.name == token.trim() } }
                 .toSet()
             return parsed.ifEmpty { setOf(fallback) }
+        }
+
+        fun encodeProviders(providers: Set<RideProvider>): String =
+            RideProvider.entries.filter { it in providers }.joinToString(",") { it.name }
+
+        fun decodeProviders(raw: String?): Set<RideProvider> {
+            if (raw.isNullOrBlank()) return RideProvider.entries.toSet()
+            val parsed = raw.split(",")
+                .mapNotNull { token -> RideProvider.entries.firstOrNull { it.name == token.trim() } }
+                .toSet()
+            return parsed.ifEmpty { RideProvider.entries.toSet() }
         }
     }
 }

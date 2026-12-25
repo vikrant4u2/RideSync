@@ -72,6 +72,8 @@ data class MainUiState(
     val selectedCategory: RideCategory = RideCategory.AUTO,
     val selectedCategories: Set<RideCategory> = setOf(RideCategory.AUTO),
     val orderedSelectedCategories: List<RideCategory> = listOf(RideCategory.AUTO),
+    val preferredScanProviders: Set<RideProvider> = RideProvider.entries.toSet(),
+    val scanTargetCount: Int = 0,
     val autoConfirmEnabled: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val isFetchingLocation: Boolean = false,
@@ -93,6 +95,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _dropoff = MutableStateFlow<LocationPoint?>(null)
     private val _recentLocations = MutableStateFlow(locationStorage.loadRecentLocations())
     private val _selectedCategories = MutableStateFlow(locationStorage.loadSelectedCategories())
+    private val _preferredScanProviders = MutableStateFlow(locationStorage.loadPreferredScanProviders())
     private val _category = MutableStateFlow(
         locationStorage.loadLastCategory().let { last ->
             if (last in _selectedCategories.value) last else _selectedCategories.value.first()
@@ -112,18 +115,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _dropoff,
         _category,
         _selectedCategories,
+        _preferredScanProviders,
         _autoConfirm,
         _accessibilityEnabled
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val selectedCats = values[3] as Set<RideCategory>
+        @Suppress("UNCHECKED_CAST")
+        val preferredProviders = values[4] as Set<RideProvider>
         FormSnapshot(
             pickup = values[0] as LocationPoint?,
             dropoff = values[1] as LocationPoint?,
             category = values[2] as RideCategory,
             selectedCategories = selectedCats,
-            autoConfirm = values[4] as Boolean,
-            accessibilityEnabled = values[5] as Boolean
+            preferredScanProviders = preferredProviders,
+            autoConfirm = values[5] as Boolean,
+            accessibilityEnabled = values[6] as Boolean
         )
     }
 
@@ -277,6 +284,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             unorderedCards
         }
 
+        val scanTargetCount = BatchScanPlanner.buildQueue(installed, form.preferredScanProviders).size
+
         MainUiState(
             pickup = form.pickup,
             dropoff = form.dropoff,
@@ -285,6 +294,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedCategory = form.category,
             selectedCategories = form.selectedCategories,
             orderedSelectedCategories = orderedSelected,
+            preferredScanProviders = form.preferredScanProviders,
+            scanTargetCount = scanTargetCount,
             autoConfirmEnabled = form.autoConfirm,
             isAccessibilityEnabled = form.accessibilityEnabled,
             isFetchingLocation = fetchingLocation,
@@ -300,7 +311,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = MainUiState(
             selectedCategory = _category.value,
-            selectedCategories = _selectedCategories.value
+            selectedCategories = _selectedCategories.value,
+            preferredScanProviders = _preferredScanProviders.value
         )
     )
 
@@ -414,6 +426,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .filter { it in _selectedCategories.value }
             .ifEmpty { listOf(_category.value) }
 
+    fun setPreferredScanProviders(providers: Set<RideProvider>) {
+        if (providers.isEmpty()) return
+        _preferredScanProviders.value = providers
+        locationStorage.savePreferredScanProviders(providers)
+    }
+
     fun setAutoConfirmEnabled(enabled: Boolean) {
         _autoConfirm.value = enabled
     }
@@ -495,10 +513,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val installed = loadInstalledMap()
         _installedMap.value = installed
         if (singleProvider == null) {
-            val queue = BatchScanPlanner.buildQueue(installed)
+            val preferred = _preferredScanProviders.value
+            val queue = BatchScanPlanner.buildQueue(installed, preferred)
             if (queue.isEmpty()) {
-                _bannerMessage.value =
+                _bannerMessage.value = if (installed.values.none { it }) {
                     "Install Uber, Ola, Rapido, Bharat Taxi, or Namma Yatri to scan live fares."
+                } else {
+                    "None of your selected default apps are installed. Update your choice in Default Apps."
+                }
                 return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
             }
         } else if (installed[singleProvider] != true) {
@@ -522,7 +544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val pickup = _pickup.value ?: return ScanAllStartStatus.MISSING_ROUTE
         val dropoff = _dropoff.value ?: return ScanAllStartStatus.MISSING_ROUTE
-        val queue = BatchScanPlanner.buildQueue(_installedMap.value)
+        val queue = BatchScanPlanner.buildQueue(_installedMap.value, _preferredScanProviders.value)
 
         batchScanJob?.cancel()
         val category = _category.value
@@ -711,6 +733,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val dropoff: LocationPoint?,
         val category: RideCategory,
         val selectedCategories: Set<RideCategory>,
+        val preferredScanProviders: Set<RideProvider>,
         val autoConfirm: Boolean,
         val accessibilityEnabled: Boolean
     )

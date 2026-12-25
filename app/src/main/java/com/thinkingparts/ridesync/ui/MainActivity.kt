@@ -80,8 +80,10 @@ import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
 import com.thinkingparts.ridesync.databinding.DialogLocationQuickSearchBinding
 import com.thinkingparts.ridesync.databinding.DialogSavedLocationsBinding
+import com.thinkingparts.ridesync.databinding.DialogScanAppsBinding
 import com.thinkingparts.ridesync.databinding.ItemProviderCardBinding
 import com.thinkingparts.ridesync.databinding.ItemSavedLocationBinding
+import com.thinkingparts.ridesync.databinding.ItemScanAppOptionBinding
 import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
@@ -326,6 +328,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         binding.btnLogs.setOnClickListener { showLogsDialog() }
+        binding.rowScanAppPrefs.setOnClickListener { showScanAppsPreferenceDialog() }
+        binding.btnScanAppPrefs.setOnClickListener { showScanAppsPreferenceDialog() }
+        binding.btnScanAppPrefsShortcut.setOnClickListener { showScanAppsPreferenceDialog() }
 
         binding.btnScanAll.setOnClickListener {
             if (viewModel.uiState.value.batchScanState.isScanning) {
@@ -439,13 +444,23 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.tvAutomationStatus.text = state.automationState.statusMessage
 
         val installedCount = state.providerCards.count { it.isInstalled }
+        val totalProviders = RideProvider.entries.size
+        val preferredCount = state.preferredScanProviders.size
+        val scanTargetCount = state.scanTargetCount
         val scanState = state.batchScanState
+
+        binding.tvScanAppsSummary.text = formatScanAppsSummary(state.preferredScanProviders, scanTargetCount)
+        binding.btnScanAppPrefsShortcut.visibility = if (scanState.isScanning) View.GONE else View.VISIBLE
+        binding.btnScanAppPrefsShortcut.text = "Apps ($preferredCount/$totalProviders)"
+
         binding.btnScanAll.text = when {
             scanState.isScanning -> {
                 val activeName = scanState.currentProvider?.displayName ?: "App"
                 "Scanning ${scanState.currentIndex}/${scanState.totalCount} ($activeName) · Tap to Stop"
             }
-            installedCount > 0 -> "Scan All Apps ($installedCount)"
+            preferredCount < totalProviders && scanTargetCount > 0 -> "Scan Selected Apps ($scanTargetCount)"
+            installedCount > 0 && scanTargetCount == 0 -> "Scan Apps (0 installed)"
+            installedCount > 0 -> "Scan All Apps ($scanTargetCount)"
             else -> "Scan All Apps"
         }
 
@@ -1171,6 +1186,105 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         renderItems(recent)
+        sheet.setContentView(sheetBinding.root)
+        sheet.show()
+    }
+
+    private fun formatScanAppsSummary(
+        preferred: Set<RideProvider>,
+        scanTargetCount: Int
+    ): String {
+        val total = RideProvider.entries.size
+        return if (preferred.size == total) {
+            "All $total apps · $scanTargetCount installed to scan"
+        } else {
+            val names = RideProvider.entries.filter { it in preferred }.joinToString(", ") { it.displayName }
+            "$names ($scanTargetCount installed)"
+        }
+    }
+
+    private fun showScanAppsPreferenceDialog() {
+        val state = viewModel.uiState.value
+        val installedByProvider = state.providerCards.associate { it.provider to it.isInstalled }
+        val draftSelected = state.preferredScanProviders.toMutableSet()
+
+        val sheet = BottomSheetDialog(this)
+        val sheetBinding = DialogScanAppsBinding.inflate(layoutInflater)
+        val switchesByProvider = mutableMapOf<RideProvider, com.google.android.material.materialswitch.MaterialSwitch>()
+        val statusByProvider = mutableMapOf<RideProvider, TextView>()
+        var suppressSwitchEvents = false
+
+        fun updateRowVisuals() {
+            RideProvider.entries.forEach { provider ->
+                val isSelected = provider in draftSelected
+                val isInstalled = installedByProvider[provider] == true
+                switchesByProvider[provider]?.let { sw ->
+                    if (sw.isChecked != isSelected) {
+                        suppressSwitchEvents = true
+                        sw.isChecked = isSelected
+                        suppressSwitchEvents = false
+                    }
+                }
+                statusByProvider[provider]?.text = when {
+                    isInstalled && isSelected -> "Installed · Included in Scan"
+                    isInstalled -> "Installed · Skipped by default"
+                    isSelected -> "Not installed · Selected as default"
+                    else -> "Not installed"
+                }
+            }
+            val selectedCount = draftSelected.size
+            val installedSelected = draftSelected.count { installedByProvider[it] == true }
+            sheetBinding.tvScanAppsSheetSubtitle.text =
+                "$selectedCount of ${RideProvider.entries.size} selected · $installedSelected ready to scan"
+        }
+
+        fun toggleProvider(provider: RideProvider, checked: Boolean) {
+            if (!checked && draftSelected.size <= 1 && provider in draftSelected) {
+                Toast.makeText(this, "Keep at least one default app selected.", Toast.LENGTH_SHORT).show()
+                updateRowVisuals()
+                return
+            }
+            if (checked) draftSelected.add(provider) else draftSelected.remove(provider)
+            updateRowVisuals()
+        }
+
+        RideProvider.entries.forEach { provider ->
+            val optionBinding = ItemScanAppOptionBinding.inflate(
+                layoutInflater,
+                sheetBinding.containerScanAppOptions,
+                false
+            )
+            optionBinding.viewBrandDot.setBackgroundColor(providerBrandColor(provider))
+            optionBinding.tvAppName.text = provider.displayName
+            optionBinding.switchIncludeApp.isChecked = provider in draftSelected
+
+            switchesByProvider[provider] = optionBinding.switchIncludeApp
+            statusByProvider[provider] = optionBinding.tvAppStatus
+
+            optionBinding.switchIncludeApp.setOnCheckedChangeListener { _, isChecked ->
+                if (!suppressSwitchEvents) {
+                    toggleProvider(provider, isChecked)
+                }
+            }
+            optionBinding.cardScanAppOption.setOnClickListener {
+                toggleProvider(provider, provider !in draftSelected)
+            }
+
+            sheetBinding.containerScanAppOptions.addView(optionBinding.root)
+        }
+
+        sheetBinding.btnSelectAllScanApps.setOnClickListener {
+            draftSelected.clear()
+            draftSelected.addAll(RideProvider.entries)
+            updateRowVisuals()
+        }
+        sheetBinding.btnCancelScanApps.setOnClickListener { sheet.dismiss() }
+        sheetBinding.btnSaveScanApps.setOnClickListener {
+            viewModel.setPreferredScanProviders(draftSelected.toSet())
+            sheet.dismiss()
+        }
+
+        updateRowVisuals()
         sheet.setContentView(sheetBinding.root)
         sheet.show()
     }
