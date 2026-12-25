@@ -1,6 +1,7 @@
 package com.thinkingparts.ridesync.location
 
 import android.content.Context
+import com.thinkingparts.ridesync.model.AppAppearanceMode
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
@@ -245,6 +246,13 @@ class LocationStorage(context: Context) {
     fun loadPreferredScanProviders(): Set<RideProvider> =
         decodeProviders(prefs.getString(KEY_PREFERRED_SCAN_PROVIDERS, null))
 
+    fun saveAppearanceMode(mode: AppAppearanceMode) {
+        prefs.edit().putString(KEY_APPEARANCE_MODE, mode.name).apply()
+    }
+
+    fun loadAppearanceMode(): AppAppearanceMode =
+        decodeAppearanceMode(prefs.getString(KEY_APPEARANCE_MODE, null))
+
     fun clearAll() {
         prefs.edit()
             .remove(KEY_LAST_PICKUP)
@@ -261,6 +269,10 @@ class LocationStorage(context: Context) {
         private const val KEY_LAST_CATEGORY = "last_ride_category"
         private const val KEY_SELECTED_CATEGORIES = "selected_ride_categories"
         private const val KEY_PREFERRED_SCAN_PROVIDERS = "preferred_scan_providers"
+        private const val KEY_APPEARANCE_MODE = "app_appearance_mode"
+
+        fun decodeAppearanceMode(raw: String?): AppAppearanceMode =
+            AppAppearanceMode.entries.firstOrNull { it.name == raw } ?: AppAppearanceMode.SYSTEM
 
         fun decodeCategory(raw: String?): RideCategory =
             RideCategory.entries.firstOrNull { it.name == raw } ?: RideCategory.AUTO

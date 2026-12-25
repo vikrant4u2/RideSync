@@ -15,6 +15,7 @@ import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationHelper
 import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.location.LocationStorage
+import com.thinkingparts.ridesync.model.AppAppearanceMode
 import com.thinkingparts.ridesync.model.AutomationMode
 import com.thinkingparts.ridesync.model.AutomationPhase
 import com.thinkingparts.ridesync.model.AutomationState
@@ -77,6 +78,7 @@ data class MainUiState(
     val visibleProviders: List<RideProvider> = RideProvider.entries,
     val scanTargetCount: Int = 0,
     val hasAnyInstalledProvider: Boolean = false,
+    val appearanceMode: AppAppearanceMode = AppAppearanceMode.SYSTEM,
     val autoConfirmEnabled: Boolean = false,
     val isAccessibilityEnabled: Boolean = false,
     val isFetchingLocation: Boolean = false,
@@ -99,6 +101,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _recentLocations = MutableStateFlow(locationStorage.loadRecentLocations())
     private val _selectedCategories = MutableStateFlow(locationStorage.loadSelectedCategories())
     private val _preferredScanProviders = MutableStateFlow(locationStorage.loadPreferredScanProviders())
+    private val _appearanceMode = MutableStateFlow(locationStorage.loadAppearanceMode())
     private val _category = MutableStateFlow(
         locationStorage.loadLastCategory().let { last ->
             if (last in _selectedCategories.value) last else _selectedCategories.value.first()
@@ -119,6 +122,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _category,
         _selectedCategories,
         _preferredScanProviders,
+        _appearanceMode,
         _autoConfirm,
         _accessibilityEnabled
     ) { values ->
@@ -132,8 +136,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             category = values[2] as RideCategory,
             selectedCategories = selectedCats,
             preferredScanProviders = preferredProviders,
-            autoConfirm = values[5] as Boolean,
-            accessibilityEnabled = values[6] as Boolean
+            appearanceMode = values[5] as AppAppearanceMode,
+            autoConfirm = values[6] as Boolean,
+            accessibilityEnabled = values[7] as Boolean
         )
     }
 
@@ -303,6 +308,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             visibleProviders = visibleProviders,
             scanTargetCount = scanTargetCount,
             hasAnyInstalledProvider = hasAnyInstalled,
+            appearanceMode = form.appearanceMode,
             autoConfirmEnabled = form.autoConfirm,
             isAccessibilityEnabled = form.accessibilityEnabled,
             isFetchingLocation = fetchingLocation,
@@ -319,7 +325,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = MainUiState(
             selectedCategory = _category.value,
             selectedCategories = _selectedCategories.value,
-            preferredScanProviders = _preferredScanProviders.value
+            preferredScanProviders = _preferredScanProviders.value,
+            appearanceMode = _appearanceMode.value
         )
     )
 
@@ -442,6 +449,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (providers.isEmpty()) return
         _preferredScanProviders.value = providers
         locationStorage.savePreferredScanProviders(providers)
+    }
+
+    fun setAppearanceMode(mode: AppAppearanceMode) {
+        _appearanceMode.value = mode
+        locationStorage.saveAppearanceMode(mode)
     }
 
     fun setAutoConfirmEnabled(enabled: Boolean) {
@@ -746,6 +758,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val category: RideCategory,
         val selectedCategories: Set<RideCategory>,
         val preferredScanProviders: Set<RideProvider>,
+        val appearanceMode: AppAppearanceMode,
         val autoConfirm: Boolean,
         val accessibilityEnabled: Boolean
     )

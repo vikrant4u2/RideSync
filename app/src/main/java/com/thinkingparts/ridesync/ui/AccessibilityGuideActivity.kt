@@ -196,7 +196,7 @@ class AccessibilityGuideActivity : AppCompatActivity() {
         row.background = GradientDrawable().apply {
             cornerRadius = 10f * density
             if (isActive) {
-                setColor(Color.parseColor("#EFF6FF"))
+                setColor(getColor(R.color.pill_label_bg))
                 setStroke((1.5f * density).toInt(), getColor(R.color.brand_primary))
             } else {
                 setColor(Color.TRANSPARENT)

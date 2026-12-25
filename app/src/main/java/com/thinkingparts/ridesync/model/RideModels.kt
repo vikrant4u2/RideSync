@@ -104,6 +104,12 @@ enum class AutomationMode {
     AUTO_CONFIRM_BOOKING
 }
 
+enum class AppAppearanceMode(val displayName: String) {
+    LIGHT("Light Mode"),
+    DARK("Dark Mode"),
+    SYSTEM("Use Device Settings")
+}
+
 data class BookingRequest(
     val provider: RideProvider,
     val pickup: LocationPoint,

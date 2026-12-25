@@ -1,5 +1,6 @@
 package com.thinkingparts.ridesync.location
 
+import com.thinkingparts.ridesync.model.AppAppearanceMode
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
@@ -173,5 +174,14 @@ class LocationPointCodecTest {
         val encoded = LocationStorage.encodeProviders(selected)
         assertEquals("UBER,NAMMA_YATRI", encoded)
         assertEquals(selected, LocationStorage.decodeProviders(encoded))
+    }
+
+    @Test
+    fun `decodeAppearanceMode defaults to SYSTEM and round-trips all modes`() {
+        assertEquals(AppAppearanceMode.SYSTEM, LocationStorage.decodeAppearanceMode(null))
+        assertEquals(AppAppearanceMode.SYSTEM, LocationStorage.decodeAppearanceMode("invalid"))
+        assertEquals(AppAppearanceMode.LIGHT, LocationStorage.decodeAppearanceMode("LIGHT"))
+        assertEquals(AppAppearanceMode.DARK, LocationStorage.decodeAppearanceMode("DARK"))
+        assertEquals(AppAppearanceMode.SYSTEM, LocationStorage.decodeAppearanceMode("SYSTEM"))
     }
 }

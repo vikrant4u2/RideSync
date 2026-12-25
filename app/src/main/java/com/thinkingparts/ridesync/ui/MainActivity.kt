@@ -78,14 +78,17 @@ import com.thinkingparts.ridesync.BuildConfig
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
+import com.thinkingparts.ridesync.databinding.DialogAppearanceBinding
 import com.thinkingparts.ridesync.databinding.DialogLocationQuickSearchBinding
 import com.thinkingparts.ridesync.databinding.DialogSavedLocationsBinding
 import com.thinkingparts.ridesync.databinding.DialogScanAppsBinding
+import com.thinkingparts.ridesync.databinding.ItemAppearanceOptionBinding
 import com.thinkingparts.ridesync.databinding.ItemProviderCardBinding
 import com.thinkingparts.ridesync.databinding.ItemSavedLocationBinding
 import com.thinkingparts.ridesync.databinding.ItemScanAppOptionBinding
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationPointCodec
+import com.thinkingparts.ridesync.model.AppAppearanceMode
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
@@ -349,6 +352,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.rowScanAppPrefs.setOnClickListener { showScanAppsPreferenceDialog() }
         binding.btnScanAppPrefs.setOnClickListener { showScanAppsPreferenceDialog() }
         binding.btnScanAppPrefsShortcut.setOnClickListener { showScanAppsPreferenceDialog() }
+        binding.rowAppearance.setOnClickListener { showAppearanceDialog() }
+        binding.btnAppearance.setOnClickListener { showAppearanceDialog() }
 
         binding.btnScanAll.setOnClickListener {
             if (viewModel.uiState.value.batchScanState.isScanning) {
@@ -468,6 +473,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val scanState = state.batchScanState
 
         binding.tvScanAppsSummary.text = formatScanAppsSummary(state.preferredScanProviders, scanTargetCount)
+        binding.tvAppearanceSummary.text = state.appearanceMode.displayName
         binding.btnScanAppPrefsShortcut.visibility = if (scanState.isScanning) View.GONE else View.VISIBLE
         binding.btnScanAppPrefsShortcut.text = "Apps ($preferredCount/$totalProviders)"
 
@@ -1116,7 +1122,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 PolylineOptions()
                     .add(pickupLatLng, dropoffLatLng)
                     .width(10f)
-                    .color(Color.parseColor("#0F52BA"))
+                    .color(getColor(R.color.brand_primary))
             )
         }
 
@@ -1307,6 +1313,46 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         updateRowVisuals()
+        sheet.setContentView(sheetBinding.root)
+        sheet.show()
+    }
+
+    private fun showAppearanceDialog() {
+        val currentMode = viewModel.uiState.value.appearanceMode
+        val sheet = BottomSheetDialog(this)
+        val sheetBinding = DialogAppearanceBinding.inflate(layoutInflater)
+
+        val optionMeta = listOf(
+            AppAppearanceMode.LIGHT to "Always use the bright light theme",
+            AppAppearanceMode.DARK to "Easy on the eyes in low light",
+            AppAppearanceMode.SYSTEM to "Match your phone's system Dark Mode setting"
+        )
+
+        optionMeta.forEach { (mode, subtitle) ->
+            val optionBinding = ItemAppearanceOptionBinding.inflate(
+                layoutInflater,
+                sheetBinding.containerAppearanceOptions,
+                false
+            )
+            val isSelected = mode == currentMode
+            optionBinding.tvOptionTitle.text = mode.displayName
+            optionBinding.tvOptionSubtitle.text = subtitle
+            optionBinding.tvSelectedBadge.visibility = if (isSelected) View.VISIBLE else View.GONE
+            optionBinding.cardAppearanceOption.strokeColor = getColor(
+                if (isSelected) R.color.brand_primary else R.color.brand_outline
+            )
+            optionBinding.cardAppearanceOption.strokeWidth = dp(if (isSelected) 2 else 1)
+
+            optionBinding.cardAppearanceOption.setOnClickListener {
+                sheet.dismiss()
+                if (mode != currentMode) {
+                    viewModel.setAppearanceMode(mode)
+                    RideSyncApp.applyAppearanceMode(mode)
+                }
+            }
+            sheetBinding.containerAppearanceOptions.addView(optionBinding.root)
+        }
+
         sheet.setContentView(sheetBinding.root)
         sheet.show()
     }
