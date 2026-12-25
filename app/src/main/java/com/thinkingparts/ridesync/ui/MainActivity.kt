@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.location.LocationManager
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -67,6 +68,7 @@ import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.widget.PlaceAutocomplete
 import com.google.android.libraries.places.widget.PlaceAutocompleteActivity
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
@@ -76,7 +78,11 @@ import com.thinkingparts.ridesync.BuildConfig
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
+import com.thinkingparts.ridesync.databinding.DialogLocationQuickSearchBinding
+import com.thinkingparts.ridesync.databinding.DialogSavedLocationsBinding
 import com.thinkingparts.ridesync.databinding.ItemProviderCardBinding
+import com.thinkingparts.ridesync.databinding.ItemSavedLocationBinding
+import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
@@ -800,12 +806,113 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun openLocationSearch(target: SearchTarget) {
         activeSearchTarget = target
+        val labeledPlaces = LocationPointCodec.labeledPlaces(viewModel.uiState.value.recentLocations)
+        if (labeledPlaces.isEmpty()) {
+            launchSearchInput(target)
+        } else {
+            showLocationQuickSearchSheet(target, labeledPlaces)
+        }
+    }
+
+    private fun launchSearchInput(target: SearchTarget) {
         if (RideSyncApp.hasConfiguredMapsKey()) {
             val intent = PlaceAutocomplete.createIntent(this) { }
             placesAutocompleteLauncher.launch(intent)
         } else {
             showFallbackSearchDialog(target)
         }
+    }
+
+    private fun showLocationQuickSearchSheet(
+        target: SearchTarget,
+        labeledPlaces: List<LocationPoint>
+    ) {
+        val sheet = BottomSheetDialog(this)
+        val sheetBinding = DialogLocationQuickSearchBinding.inflate(layoutInflater)
+        sheetBinding.tvQuickSearchTitle.text = if (target == SearchTarget.PICKUP) {
+            "Set Pickup Location"
+        } else {
+            "Set Dropoff Location"
+        }
+        sheetBinding.tvSearchNewHint.text = if (target == SearchTarget.PICKUP) {
+            "Search pickup address or place…"
+        } else {
+            "Search destination or place…"
+        }
+
+        sheetBinding.cardSearchNewPlace.setOnClickListener {
+            sheet.dismiss()
+            launchSearchInput(target)
+        }
+
+        labeledPlaces.forEachIndexed { index, point ->
+            sheetBinding.containerLabeledPlaces.addView(
+                buildLabeledPlaceQuickRow(point) {
+                    sheet.dismiss()
+                    applySearchResult(point)
+                }
+            )
+            if (index < labeledPlaces.lastIndex) {
+                sheetBinding.containerLabeledPlaces.addView(buildDividerView())
+            }
+        }
+
+        sheet.setContentView(sheetBinding.root)
+        sheet.show()
+    }
+
+    private fun buildLabeledPlaceQuickRow(
+        point: LocationPoint,
+        onSelected: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(10), dp(4), dp(10))
+            isClickable = true
+            isFocusable = true
+            val outValue = android.util.TypedValue()
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+            setBackgroundResource(outValue.resourceId)
+            setOnClickListener { onSelected() }
+        }
+
+        val labelPill = TextView(this).apply {
+            text = point.label.orEmpty()
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(getColor(R.color.brand_primary))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setBackgroundResource(R.drawable.bg_label_pill)
+        }
+
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(12)
+            }
+        }
+        val titleTv = TextView(this).apply {
+            text = point.name
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(getColor(R.color.text_primary))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val addressTv = TextView(this).apply {
+            text = point.address
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        textCol.addView(titleTv)
+        textCol.addView(addressTv)
+
+        row.addView(labelPill)
+        row.addView(textCol)
+        return row
     }
 
     private fun fetchSelectedPlaceDetails(
@@ -855,13 +962,13 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun showFallbackSearchDialog(target: SearchTarget, placesError: String? = null) {
+        val labeledPlaces = LocationPointCodec.labeledPlaces(viewModel.uiState.value.recentLocations)
         val input = EditText(this).apply {
             hint = if (target == SearchTarget.PICKUP) "Enter pickup area or address" else "Enter destination address"
             setPadding(48, 32, 48, 32)
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(input)
         }
 
         val message = if (placesError != null) {
@@ -877,6 +984,25 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             .setPositiveButton("Search", null)
             .setNegativeButton("Cancel", null)
             .create()
+
+        if (labeledPlaces.isNotEmpty()) {
+            val chipGroup = ChipGroup(this).apply {
+                setPadding(48, 12, 48, 0)
+                labeledPlaces.forEach { point ->
+                    addView(
+                        Chip(this@MainActivity).apply {
+                            text = "${point.label}: ${point.name}"
+                            setOnClickListener {
+                                dialog.dismiss()
+                                applySearchResult(point)
+                            }
+                        }
+                    )
+                }
+            }
+            container.addView(chipGroup)
+        }
+        container.addView(input)
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -985,17 +1111,68 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             return
         }
 
-        val labels = recent.map { "${it.displayTitle()}\n${it.address}" }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Saved & Recent Locations")
-            .setItems(labels) { _, which ->
-                showSavedPlaceActionsDialog(recent[which])
+        val sheet = BottomSheetDialog(this)
+        val sheetBinding = DialogSavedLocationsBinding.inflate(layoutInflater)
+
+        fun renderItems(items: List<LocationPoint>) {
+            if (items.isEmpty()) {
+                sheet.dismiss()
+                return
             }
-            .setNeutralButton("Clear Saved") { _, _ ->
-                viewModel.clearSavedLocations()
+            sheetBinding.tvSavedSubtitle.text = "${items.size} saved places · Tap an action below"
+            sheetBinding.containerSavedLocations.removeAllViews()
+            items.forEach { point ->
+                val itemBinding = ItemSavedLocationBinding.inflate(
+                    layoutInflater,
+                    sheetBinding.containerSavedLocations,
+                    false
+                )
+                val hasLabel = !point.label.isNullOrBlank()
+                itemBinding.tvLocationBadge.text = if (hasLabel) point.label else "Recent"
+                itemBinding.tvLocationBadge.setBackgroundResource(
+                    if (hasLabel) R.drawable.bg_label_pill else R.drawable.bg_recent_pill
+                )
+                itemBinding.tvLocationBadge.setTextColor(
+                    getColor(if (hasLabel) R.color.brand_primary else R.color.text_secondary)
+                )
+                itemBinding.tvLocationName.text = point.name
+                itemBinding.tvLocationAddress.text = point.address
+                itemBinding.btnEditLabel.text = if (hasLabel) "Edit" else "Label"
+
+                itemBinding.cardSavedLocation.setOnClickListener {
+                    sheet.dismiss()
+                    showSavedPlaceActionsDialog(point)
+                }
+                itemBinding.btnSetPickup.setOnClickListener {
+                    sheet.dismiss()
+                    viewModel.setPickup(point)
+                }
+                itemBinding.btnSetDropoff.setOnClickListener {
+                    sheet.dismiss()
+                    viewModel.setDropoff(point)
+                }
+                itemBinding.btnEditLabel.setOnClickListener {
+                    sheet.dismiss()
+                    showEditLabelDialog(point)
+                }
+                itemBinding.btnDeletePlace.setOnClickListener {
+                    viewModel.deleteSavedLocation(point)
+                    Toast.makeText(this, "Deleted ${point.displayTitle()}", Toast.LENGTH_SHORT).show()
+                    renderItems(items.filterNot { it == point })
+                }
+
+                sheetBinding.containerSavedLocations.addView(itemBinding.root)
             }
-            .setNegativeButton("Close", null)
-            .show()
+        }
+
+        sheetBinding.btnClearSaved.setOnClickListener {
+            sheet.dismiss()
+            viewModel.clearSavedLocations()
+        }
+
+        renderItems(recent)
+        sheet.setContentView(sheetBinding.root)
+        sheet.show()
     }
 
     private fun showSavedPlaceActionsDialog(chosen: LocationPoint) {

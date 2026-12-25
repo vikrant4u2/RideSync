@@ -150,4 +150,15 @@ class LocationPointCodecTest {
         )
         assertNull(LocationPointCodec.findClosest(currentNearBorivali, emptyList()))
     }
+
+    @Test
+    fun `labeledPlaces returns only non-blank labeled locations preserving order`() {
+        val home = LocationPoint("WING-A15", "Borivali East", 19.2220, 72.8630, label = "Home")
+        val unlabeled = LocationPoint("Dadar", "Mumbai", 19.0178, 72.8478, label = null)
+        val blankLabel = LocationPoint("Station", "Andheri", 19.1197, 72.8464, label = "   ")
+        val work = LocationPoint("FT Tower", "Andheri East", 19.1150, 72.8550, label = "Work")
+
+        val labeled = LocationPointCodec.labeledPlaces(listOf(home, unlabeled, blankLabel, work))
+        assertEquals(listOf(home, work), labeled)
+    }
 }

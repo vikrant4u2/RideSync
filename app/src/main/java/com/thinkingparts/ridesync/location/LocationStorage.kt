@@ -121,6 +121,10 @@ object LocationPointCodec {
     ): LocationPoint? = candidates.minByOrNull { candidate ->
         LocationHelper.distanceKm(target, candidate)
     }
+
+    /** Returns saved locations that have an explicit user label for quick access. */
+    fun labeledPlaces(candidates: List<LocationPoint>): List<LocationPoint> =
+        candidates.filter { !it.label.isNullOrBlank() }
 }
 
 /**
