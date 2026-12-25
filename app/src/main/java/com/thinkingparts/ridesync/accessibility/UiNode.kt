@@ -135,31 +135,43 @@ object ProviderUiProfiles {
             selectRideButtonKeywords = listOf("book ", "select ", "proceed"),
             finalBookKeywords = listOf("confirm booking", "book ride", "confirm pickup", "book now")
         ),
-        RideProvider.BHARAT_TAXI to Profile(
-            provider = RideProvider.BHARAT_TAXI,
-            dropoffTriggerKeywords = listOf(
-                "where would you like to go",
-                "where are you going",
-                "select destination",
-                "enter destination"
+        RideProvider.BHARAT_TAXI to movingTechProfile(RideProvider.BHARAT_TAXI),
+        RideProvider.NAMMA_YATRI to movingTechProfile(RideProvider.NAMMA_YATRI)
+    )
+
+    private fun movingTechProfile(provider: RideProvider): Profile = Profile(
+        provider = provider,
+        dropoffTriggerKeywords = listOf(
+            "where would you like to go",
+            "where are you going",
+            "select destination",
+            "enter destination"
+        ),
+        dropoffInputKeywords = listOf(
+            "where are you going",
+            "select destination",
+            "add stop",
+            "destination",
+            "drop"
+        ),
+        categoryKeywords = mapOf(
+            RideCategory.BIKE to listOf("bike taxi", "bike", "scooty", "moto"),
+            RideCategory.AUTO to listOf("auto", "auto priority", "namma auto", "spot auto"),
+            RideCategory.MINI to listOf(
+                "non-ac mini",
+                "non ac mini",
+                "ac mini",
+                "cab economy",
+                "mini",
+                "hatchback",
+                "spot cab",
+                "cab priority"
             ),
-            dropoffInputKeywords = listOf(
-                "where are you going",
-                "select destination",
-                "add stop",
-                "destination",
-                "drop"
-            ),
-            categoryKeywords = mapOf(
-                RideCategory.BIKE to listOf("bike taxi", "bike", "scooty", "moto"),
-                RideCategory.AUTO to listOf("auto", "auto priority", "spot auto"),
-                RideCategory.MINI to listOf("cab economy", "mini", "hatchback", "spot cab", "cab priority"),
-                RideCategory.SEDAN to listOf("cab sedan", "sedan", "prime sedan"),
-                RideCategory.SUV to listOf("cab xl", "suv", "xl")
-            ),
-            selectRideButtonKeywords = listOf("book ride", "choose ", "continue"),
-            finalBookKeywords = listOf("book ride", "confirm booking", "confirm ride", "book now")
-        )
+            RideCategory.SEDAN to listOf("ac sedan", "cab sedan", "sedan", "sedan priority", "prime sedan"),
+            RideCategory.SUV to listOf("xl cab", "cab xl", "suv", "xl")
+        ),
+        selectRideButtonKeywords = listOf("book ride", "choose ", "continue"),
+        finalBookKeywords = listOf("book ride", "confirm booking", "confirm ride", "book now")
     )
 
     fun forProvider(provider: RideProvider): Profile =

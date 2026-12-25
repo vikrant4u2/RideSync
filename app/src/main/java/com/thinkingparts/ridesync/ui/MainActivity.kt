@@ -587,19 +587,20 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         header.addView(TextView(this).apply {
             text = "Type"
             setTextColor(getColor(R.color.text_secondary))
-            textSize = 11f
+            textSize = 10.5f
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.78f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.68f)
         })
         RideProvider.entries.forEach { provider ->
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                setPadding(dp(2), 0, dp(2), 0)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val dot = View(this).apply {
-                val size = dp(7)
-                layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(3) }
+                val size = dp(6)
+                layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(2) }
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(providerBrandColor(provider))
@@ -608,7 +609,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val label = TextView(this).apply {
                 text = provider.displayName
                 setTextColor(getColor(R.color.text_primary))
-                textSize = 10.5f
+                textSize = 9f
                 maxLines = 2
                 gravity = Gravity.CENTER
                 setTypeface(null, Typeface.BOLD)
@@ -629,9 +630,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val catLabel = TextView(this).apply {
             text = shortCategoryLabel(row.category)
             setTextColor(getColor(R.color.text_primary))
-            textSize = 11.5f
+            textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.78f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.68f)
         }
         rowLayout.addView(catLabel)
 
@@ -641,9 +642,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val cellContainer = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(4), dp(6), dp(4), dp(6))
+                setPadding(dp(2), dp(6), dp(2), dp(6))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginStart = dp(3)
+                    marginStart = dp(2)
                 }
                 background = GradientDrawable().apply {
                     cornerRadius = dp(8).toFloat()
@@ -662,7 +663,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val fareTv = TextView(this).apply {
                 text = cell.compactFareDisplay
                 gravity = Gravity.CENTER
-                textSize = 11.5f
+                textSize = 10.5f
                 maxLines = 1
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(
@@ -752,6 +753,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         RideProvider.OLA -> getColor(R.color.ola_brand)
         RideProvider.RAPIDO -> getColor(R.color.rapido_brand)
         RideProvider.BHARAT_TAXI -> getColor(R.color.bharat_taxi_brand)
+        RideProvider.NAMMA_YATRI -> getColor(R.color.namma_yatri_brand)
     }
 
     private fun shortCategoryLabel(category: RideCategory): String = when (category) {

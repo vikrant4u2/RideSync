@@ -1,32 +1,35 @@
 # RideSync (Android)
 
-RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking aggregator that compares and automates rides across **Uber**, **Ola**, **Rapido**, and **Bharat Taxi** from a single screen using **Google Maps & Places**, **deep-link handoffs**, and an on-device **Android AccessibilityService** automation engine.
+RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking aggregator that compares and automates rides across **Uber**, **Ola**, **Rapido**, **Bharat Taxi**, and **Namma Yatri** from a single screen using **Google Maps & Places**, **deep-link handoffs**, and an on-device **Android AccessibilityService** automation engine.
 
 ## Features
-- **Four-Provider Aggregation (`Uber`, `Ola`, `Rapido`, `Bharat Taxi`)**:
-  - **Five Ride Categories**: Compare `Bike`, `Auto`, `Mini / Go`, `Sedan`, and `SUV` (`UberXL`, `Prime SUV`, `Cab XL`) with distance-based fare estimates upfront and live fares fetched directly from installed provider apps.
+- **Five-Provider Aggregation (`Uber`, `Ola`, `Rapido`, `Bharat Taxi`, `Namma Yatri`)**:
+  - **Five Ride Categories**: Compare `Bike`, `Auto`, `Mini / Go`, `Sedan`, and `SUV` (`UberXL`, `Prime SUV`, `Cab XL`, `XL Cab`) with distance-based fare estimates upfront and live fares fetched directly from installed provider apps.
   - **Single-Category Best-First Ranking**: When one category is selected, provider cards are automatically sorted to show the best result (lowest live fare, then shortest ETA / lowest installed estimate) at the top.
-  - **Multi-Category Comparison Grid**: Select multiple categories to compare all providers side-by-side in one unified table with per-category and overall best-fare highlights plus individual scan buttons.
+  - **Multi-Category Comparison Grid**: Select multiple categories to compare all 5 providers side-by-side in one unified table with per-category and overall best-fare highlights plus individual scan buttons.
   - **Scan All Apps**: Batch-scan installed ride apps in a single tap.
   - **Smart Category Ordering**: Remembers your last used category selection and moves selected chips to the front on app relaunch.
 - **Google Maps & Places Integration**:
   - Interactive `SupportMapFragment` with a floating Pickup/Dropoff overlay card, route polyline, and distance calculation.
+  - **Startup Location Check & Closest Saved Pickup**: Prompts to enable device location when off, selects your closest saved pickup based on current GPS, and leaves Dropoff empty on cold launch.
   - **Focused Adjust Pin Mode**: Drag Pickup/Dropoff markers or tap **Adjust Pin** to expand the map view and hide lower panels (keeping the bottom ad banner visible) for accurate crosshair pin placement with live reverse-geocoding.
   - Uses Google **Places API (New)** (`PlaceAutocomplete`) when `MAPS_API_KEY` is configured in `local.properties`, falling back to Android `Geocoder` search if unavailable.
   - Current GPS pickup detection via `FusedLocationProviderClient` with `LocationManager` fallback.
 - **Local Persistence & Saved Places**:
-  - Saves and restores your last Pickup, Dropoff, and selected ride categories (`RideSync v1.2.0` shown in the app footer).
+  - Saves and restores your saved locations and selected ride categories (app version shown in the footer).
   - **Saved Places**: Reuse, label (unique labels enforced, e.g. `Home`, `Work`, `Gym`, `Airport`), or delete saved places.
 - **Deep Link + Accessibility Automation**:
   - **Uber (`com.ubercab`)**: Launches `https://m.uber.com/ul/` (and `uber://` fallback) pre-filled with pickup/drop coordinates, dismisses prompts, selects the requested ride option, and scans live fares/ETAs via `RideAccessibilityService`.
-  - **Ola (`com.olacabs.customer`)**: Launches `olacabs://app/launch` with coordinates + Accessibility fare/category automation.
+  - **Ola (`com.olacabs.customer`)**: Launches `olacabs://app/launch` with coordinates + Accessibility fare/category automation across `Mini`, `Auto`, `Prime Sedan`, and `Prime SUV`.
   - **Rapido (`com.rapido.passenger`)**: Launches Rapido directly and automates pickup, destination entry, category selection, and fare extraction.
   - **Bharat Taxi (`in.mobility.bharatTaxi`)**: Launches Bharat Taxi and automates modal dismissal, pickup/destination entry, pickup confirmation, scroll pagination, and fare extraction across `Auto`, `Cab Economy`, `Cab Sedan`, and `Cab XL`.
-- **Safety Controls & AdMob Integration**:
+  - **Namma Yatri (`in.juspay.nammayatri`)**: Launches Namma Yatri directly and automates destination entry, pickup confirmation, scroll pagination, and fare extraction across `Auto`, `Mini` (`Non-AC Mini` / `AC Mini`), `Sedan`, and `XL Cab`.
+- **Guided Accessibility FTU, Safety Controls & AdMob Integration**:
+  - **Picture-in-Picture Accessibility Setup Guide**: Before scanning when Automation is disabled, `AccessibilityGuideActivity` presents the prominent Accessibility disclosure and enters a compact Picture-in-Picture walkthrough over Android Accessibility Settings, automatically returning to RideSync once enabled.
   - **Compare & Pre-fill (Default)**: Scans live fares/ETAs and selects your chosen category, pausing before final booking confirmation.
   - **Auto-Confirm Booking (Opt-in)**: Optional switch (with confirmation dialog) to automatically tap the final Confirm/Book button.
   - **Stop Automation** button and live activity log dialog.
-  - Configurable bottom Google AdMob (`ADMOB_APP_ID` / `ADMOB_BANNER_AD_UNIT_ID`) adaptive banner.
+  - Configurable bottom Google AdMob (`ADMOB_APP_ID`, `ADMOB_BANNER_AD_UNIT_ID`, and `ADMOB_INTERSTITIAL_AD_UNIT_ID`) adaptive banner and pre-scan interstitial.
 
 ## Setup
 1. Open the project in **Android Studio** (or build via Gradle).
@@ -37,9 +40,10 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
    # Optional production AdMob IDs (defaults to Google test ad IDs when omitted)
    # ADMOB_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~xxxxxxxxxx
    # ADMOB_BANNER_AD_UNIT_ID=ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx
+   # ADMOB_INTERSTITIAL_AD_UNIT_ID=ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx
    ```
    Enable **Maps SDK for Android** and **Places API (New)** in your Google Cloud project (if restricting to Android apps, use package `com.thinkingparts.ridesync`).
-3. Run the app on an Android device (API 26+) with Uber, Ola, Rapido, and/or Bharat Taxi installed.
-4. Expand **Options** on the Automation card and tap **Enable Automation** to turn on **RideSync Ride Automation** in Android Accessibility Settings.
+3. Run the app on an Android device (API 26+) with Uber, Ola, Rapido, Bharat Taxi, and/or Namma Yatri installed.
+4. Tap **Scan All Apps** (or expand **Options** → **Enable Automation**) to open the guided Picture-in-Picture walkthrough and enable **RideSync Ride Automation** in Android Accessibility Settings.
 
-> Note: Accessibility node selectors rely on visible UI labels inside third-party apps (Uber, Ola, Rapido, Bharat Taxi) and may require heuristic updates in `ProviderUiProfiles` / `RideAutomationEngine` if a provider redesigns its UI.
+> Note: Accessibility node selectors rely on visible UI labels inside third-party apps (Uber, Ola, Rapido, Bharat Taxi, Namma Yatri) and may require heuristic updates in `ProviderUiProfiles` / `RideAutomationEngine` if a provider redesigns its UI.

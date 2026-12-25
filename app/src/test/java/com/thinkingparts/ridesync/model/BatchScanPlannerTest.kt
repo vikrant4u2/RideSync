@@ -12,11 +12,12 @@ class BatchScanPlannerTest {
             RideProvider.UBER to true,
             RideProvider.OLA to false,
             RideProvider.RAPIDO to true,
-            RideProvider.BHARAT_TAXI to true
+            RideProvider.BHARAT_TAXI to true,
+            RideProvider.NAMMA_YATRI to true
         )
 
         assertEquals(
-            listOf(RideProvider.UBER, RideProvider.RAPIDO, RideProvider.BHARAT_TAXI),
+            listOf(RideProvider.UBER, RideProvider.RAPIDO, RideProvider.BHARAT_TAXI, RideProvider.NAMMA_YATRI),
             BatchScanPlanner.buildQueue(installed)
         )
     }

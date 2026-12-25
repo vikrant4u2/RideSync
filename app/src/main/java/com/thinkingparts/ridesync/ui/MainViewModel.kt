@@ -497,7 +497,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (singleProvider == null) {
             val queue = BatchScanPlanner.buildQueue(installed)
             if (queue.isEmpty()) {
-                _bannerMessage.value = "Install Uber, Ola, or Rapido to scan live fares."
+                _bannerMessage.value =
+                    "Install Uber, Ola, Rapido, Bharat Taxi, or Namma Yatri to scan live fares."
                 return ScanAllStartStatus.NO_PROVIDERS_INSTALLED
             }
         } else if (installed[singleProvider] != true) {
@@ -683,7 +684,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         when (val result = appLauncher.launchProvider(provider, pickup, dropoff)) {
             is LaunchResult.LaunchedApp -> {
                 if (!accessibilityActive &&
-                    (provider == RideProvider.RAPIDO || provider == RideProvider.BHARAT_TAXI)
+                    (provider == RideProvider.RAPIDO ||
+                        provider == RideProvider.BHARAT_TAXI ||
+                        provider == RideProvider.NAMMA_YATRI)
                 ) {
                     _bannerMessage.value =
                         "Opened ${provider.displayName}. Enable Accessibility Service to auto-fill destination & scan fares."

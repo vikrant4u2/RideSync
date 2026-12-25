@@ -24,6 +24,11 @@ enum class RideProvider(
         displayName = "Bharat Taxi",
         packageName = "in.mobility.bharatTaxi",
         brandColorHex = 0xFF1D4ED8
+    ),
+    NAMMA_YATRI(
+        displayName = "Namma Yatri",
+        packageName = "in.juspay.nammayatri",
+        brandColorHex = 0xFFEA580C
     );
 
     companion object {

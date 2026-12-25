@@ -432,4 +432,50 @@ class FareParserTest {
         assertEquals("₹415", afterScroll[RideCategory.SUV]?.fareText)
         assertEquals(110, afterScroll[RideCategory.SEDAN]?.clickableNodeId)
     }
+
+    @Test
+    fun `parses namma yatri cards across auto mini sedan and xl cab`() {
+        val nammaYatriScreen = UiNode(
+            nodeId = 1,
+            children = listOf(
+                UiNode(
+                    nodeId = 10,
+                    isClickable = true,
+                    contentDescription = "Auto, ₹ 215, 2 mins away"
+                ),
+                UiNode(
+                    nodeId = 20,
+                    isClickable = true,
+                    contentDescription = "Non-AC Mini, ₹ 274, 4 mins away"
+                ),
+                UiNode(
+                    nodeId = 30,
+                    isClickable = true,
+                    contentDescription = "Sedan, ₹ 332, 3 mins away"
+                ),
+                UiNode(
+                    nodeId = 40,
+                    isClickable = true,
+                    contentDescription = "XL Cab, ₹ 428, 5 mins away"
+                )
+            )
+        )
+
+        val results = FareParser.findMultiCategoryFareOptions(
+            root = nammaYatriScreen,
+            provider = RideProvider.NAMMA_YATRI,
+            targetCategories = listOf(
+                RideCategory.AUTO,
+                RideCategory.MINI,
+                RideCategory.SEDAN,
+                RideCategory.SUV
+            )
+        )
+
+        assertEquals(4, results.size)
+        assertEquals("₹215", results[RideCategory.AUTO]?.fareText)
+        assertEquals("₹274", results[RideCategory.MINI]?.fareText)
+        assertEquals("₹332", results[RideCategory.SEDAN]?.fareText)
+        assertEquals("₹428", results[RideCategory.SUV]?.fareText)
+    }
 }

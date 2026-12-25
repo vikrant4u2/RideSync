@@ -5,12 +5,13 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-    <!-- Required on Android 11+ (API 30+) to detect and launch Uber, Ola, and Rapido -->
+    <!-- Required on Android 11+ (API 30+) to detect and launch Uber, Ola, Rapido, Bharat Taxi, and Namma Yatri -->
     <queries>
         <package android:name="com.ubercab" />
         <package android:name="com.olacabs.customer" />
         <package android:name="com.rapido.passenger" />
         <package android:name="in.mobility.bharatTaxi" />
+        <package android:name="in.juspay.nammayatri" />
 
         <intent>
             <action android:name="android.intent.action.VIEW" />

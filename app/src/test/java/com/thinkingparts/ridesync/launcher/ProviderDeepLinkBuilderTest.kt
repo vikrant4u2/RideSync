@@ -60,4 +60,16 @@ class ProviderDeepLinkBuilderTest {
             ProviderDeepLinkBuilder.buildPrimaryUri(RideProvider.BHARAT_TAXI, pickup, dropoff)
         )
     }
+
+    @Test
+    fun `namma yatri play store and primary uris target nammayatri package`() {
+        assertEquals(
+            "market://details?id=in.juspay.nammayatri",
+            ProviderDeepLinkBuilder.buildPlayStoreUri(RideProvider.NAMMA_YATRI)
+        )
+        assertEquals(
+            "https://nammayatri.in/",
+            ProviderDeepLinkBuilder.buildPrimaryUri(RideProvider.NAMMA_YATRI, pickup, dropoff)
+        )
+    }
 }

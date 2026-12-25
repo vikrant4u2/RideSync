@@ -24,4 +24,15 @@ class FareEstimatorTest {
         assertTrue(mini.minInr < sedan.minInr)
         assertTrue(sedan.maxInr < suv.minInr)
     }
+
+    @Test
+    fun `namma yatri estimates scale monotonically from auto to suv`() {
+        val auto = FareEstimator.estimate(RideProvider.NAMMA_YATRI, RideCategory.AUTO, 10.0)
+        val mini = FareEstimator.estimate(RideProvider.NAMMA_YATRI, RideCategory.MINI, 10.0)
+        val sedan = FareEstimator.estimate(RideProvider.NAMMA_YATRI, RideCategory.SEDAN, 10.0)
+        val suv = FareEstimator.estimate(RideProvider.NAMMA_YATRI, RideCategory.SUV, 10.0)
+        assertTrue(auto.minInr < mini.minInr)
+        assertTrue(mini.minInr < sedan.minInr)
+        assertTrue(sedan.maxInr < suv.minInr)
+    }
 }

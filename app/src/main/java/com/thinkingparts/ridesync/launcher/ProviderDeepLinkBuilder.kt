@@ -20,6 +20,7 @@ object ProviderDeepLinkBuilder {
             RideProvider.OLA -> buildOlaDeepLink(pickup, dropoff)
             RideProvider.RAPIDO -> "rapido://"
             RideProvider.BHARAT_TAXI -> "https://bharattaxiapp.com/"
+            RideProvider.NAMMA_YATRI -> "https://nammayatri.in/"
         }
     }
 
@@ -33,6 +34,7 @@ object ProviderDeepLinkBuilder {
             RideProvider.OLA -> buildOlaWebFallback(pickup, dropoff)
             RideProvider.RAPIDO -> null
             RideProvider.BHARAT_TAXI -> null
+            RideProvider.NAMMA_YATRI -> null
         }
     }
 

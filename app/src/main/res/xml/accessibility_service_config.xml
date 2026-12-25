@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="150"
-    android:packageNames="com.ubercab,com.olacabs.customer,com.rapido.passenger,in.mobility.bharatTaxi" />
+    android:packageNames="com.ubercab,com.olacabs.customer,com.rapido.passenger,in.mobility.bharatTaxi,in.juspay.nammayatri" />
