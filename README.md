@@ -7,8 +7,11 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
   - **Five Ride Categories**: Compare `Bike`, `Auto`, `Mini / Go`, `Sedan`, and `SUV` (`UberXL`, `Prime SUV`, `Cab XL`, `XL Cab`) with distance-based fare estimates upfront and live fares fetched directly from installed provider apps.
   - **Single-Category Best-First Ranking**: When one category is selected, provider cards are automatically sorted to show the best result (lowest live fare, then shortest ETA / lowest installed estimate) at the top.
   - **Multi-Category Comparison Grid**: Select multiple categories to compare all 5 providers side-by-side in one unified table with per-category and overall best-fare highlights plus individual scan buttons.
-  - **Scan All Apps**: Batch-scan installed ride apps in a single tap.
+  - **Scan Selected / Default Apps**: Choose which installed ride apps run by default in **Default Apps to Scan**; fare cards and comparison columns automatically filter to your selected apps.
   - **Smart Category Ordering**: Remembers your last used category selection and moves selected chips to the front on app relaunch.
+- **Appearance & Multilingual Support**:
+  - **Light, Dark & System Themes**: Switch between Light Mode, Dark Mode, or **Use Device Settings** (`DayNight`) with instant theme updates.
+  - **English & Hindi UI**: Built on an extensible localization catalog (`en` default, conversational `hi` / `हिन्दी`) with in-app language switching that preserves active routes, saved places, and fare results.
 - **Google Maps & Places Integration**:
   - Interactive `SupportMapFragment` with a floating Pickup/Dropoff overlay card, route polyline, and distance calculation.
   - **Startup Location Check & Closest Saved Pickup**: Prompts to enable device location when off, selects your closest saved pickup based on current GPS, and leaves Dropoff empty on cold launch.
@@ -17,7 +20,7 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
   - Current GPS pickup detection via `FusedLocationProviderClient` with `LocationManager` fallback.
 - **Local Persistence & Saved Places**:
   - Saves and restores your saved locations and selected ride categories (app version shown in the footer).
-  - **Saved Places**: Reuse, label (unique labels enforced, e.g. `Home`, `Work`, `Gym`, `Airport`), or delete saved places.
+  - **Saved Places & App Shortcuts**: Reuse, label (unique labels enforced, e.g. `Home`, `Work`, `Gym`, `Airport`), or delete saved places in a redesigned Material 3 bottom sheet, access labeled places directly when searching locations, and long-press the RideSync launcher icon to open straight into a labeled place as your Dropoff.
 - **Deep Link + Accessibility Automation**:
   - **Uber (`com.ubercab`)**: Launches `https://m.uber.com/ul/` (and `uber://` fallback) pre-filled with pickup/drop coordinates, dismisses prompts, selects the requested ride option, and scans live fares/ETAs via `RideAccessibilityService`.
   - **Ola (`com.olacabs.customer`)**: Launches `olacabs://app/launch` with coordinates + Accessibility fare/category automation across `Mini`, `Auto`, `Prime Sedan`, and `Prime SUV`.
