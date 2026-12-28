@@ -9,6 +9,9 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
   - **Multi-Category Comparison Grid**: Select multiple categories to compare all 5 providers side-by-side in one unified table with per-category and overall best-fare highlights plus individual scan buttons.
   - **Scan Selected / Default Apps**: Choose which installed ride apps run by default in **Default Apps to Scan**; fare cards and comparison columns automatically filter to your selected apps.
   - **Smart Category Ordering**: Remembers your last used category selection and moves selected chips to the front on app relaunch.
+- **First-Time User Experience (FTUE) & Contextual Product Tour**:
+  - **5-Step Onboarding Flow (`OnboardingActivity`)**: Covers English (`en`) / Hindi (`hi`) welcome selection, illustrative 5-provider fare comparison, installed app discovery with Google Play install links, foreground location setup (or manual entry), and Play-compliant prominent Accessibility Service disclosure.
+  - **Guided Home Walkthrough & Replay Tutorial**: Interactive `SpotlightTourOverlay` highlighting pickup, dropoff, categories, default apps, scan action, live results, and saved places (smart-skipping already completed steps), with **Options ▾ → Replay Tutorial** and upgrade-safe persistence.
 - **Appearance & Multilingual Support**:
   - **Light, Dark & System Themes**: Switch between Light Mode, Dark Mode, or **Use Device Settings** (`DayNight`) with instant theme updates.
   - **English & Hindi UI**: Built on an extensible localization catalog (`en` default, conversational `hi` / `हिन्दी`) with in-app language switching that preserves active routes, saved places, and fare results.

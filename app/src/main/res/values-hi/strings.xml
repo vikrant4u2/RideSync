@@ -220,4 +220,88 @@
     <string name="banner_unable_to_launch">%1$s नहीं खुल सका</string>
     <string name="play_store_unavailable">Play Store उपलब्ध नहीं है</string>
     <string name="maps_key_notice">Google Maps और Places खोज के लिए local.properties में MAPS_API_KEY जोड़ें। अभी सामान्य पता खोज चालू है।</string>
+
+    <!-- FTUE Onboarding & Product Tour -->
+    <string name="ftue_step_counter">%1$d / %2$d</string>
+    <string name="ftue_tagline">समझदारी से तुलना करें। सस्ते में सफ़र करें।</string>
+    <string name="ftue_welcome_subtitle">बुक करने से पहले प्रमुख कैब और ऑटो ऐप्स के किराए और ETA एक ही जगह देखें।</string>
+    <string name="ftue_choose_language_heading">अपनी भाषा चुनें</string>
+    <string name="ftue_get_started">शुरू करें</string>
+
+    <string name="ftue_compare_title">हर सफ़र पर तुलना करें और बचाएँ</string>
+    <string name="ftue_compare_body">पिकअप और मंज़िल सिर्फ़ एक बार चुनें और पांचों राइड ऐप्स का किराया व पिकअप समय साथ देखें—बार-बार पता लिखने की ज़रूरत नहीं।</string>
+    <string name="ftue_supported_apps_heading">जुड़े हुए ऐप्स</string>
+    <string name="ftue_example_badge">उदाहरण किराया · लाइव कीमतें नहीं</string>
+    <string name="ftue_example_caption">ये केवल उदाहरण कीमतें और समय हैं। लाइव स्कैन में सबसे सस्ता किराया सबसे ऊपर दिखता है।</string>
+    <string name="ftue_example_cheapest">सबसे सस्ता</string>
+    <string name="ftue_example_row_1_app">Rapido Auto</string>
+    <string name="ftue_example_row_1_meta">3 मिनट दूर</string>
+    <string name="ftue_example_row_1_fare">₹118</string>
+    <string name="ftue_example_row_2_app">Ola Auto</string>
+    <string name="ftue_example_row_2_meta">4 मिनट दूर</string>
+    <string name="ftue_example_row_2_fare">₹132</string>
+    <string name="ftue_example_row_3_app">Uber Auto</string>
+    <string name="ftue_example_row_3_meta">5 मिनट दूर</string>
+    <string name="ftue_example_row_3_fare">₹145</string>
+    <string name="ftue_continue">आगे बढ़ें</string>
+
+    <string name="ftue_connect_title">अपने राइड ऐप्स जोड़ें</string>
+    <string name="ftue_connect_body">RideSync देखता है कि आपके फोन में कौन-से राइड ऐप्स इंस्टॉल हैं ताकि आप उनकी तुलना कर सकें।</string>
+    <string name="ftue_connect_recommend_two">सही तुलना के लिए कम से कम 2 राइड ऐप्स रखना बेहतर है। आप चाहें तो बिना जोड़े भी आगे बढ़ सकते हैं।</string>
+    <string name="ftue_connect_ready_count">%2$d में से %1$d राइड ऐप्स इंस्टॉल हैं — तुलना के लिए तैयार!</string>
+    <string name="ftue_connect_one_installed">1 ऐप इंस्टॉल है। तुलना के लिए एक और ऐप जोड़ें या अभी आगे बढ़ें।</string>
+    <string name="ftue_connect_none_installed">अभी कोई राइड ऐप इंस्टॉल नहीं मिला। नीचे से कोई ऐप इंस्टॉल करें या अनुमानित किराया देखने के लिए आगे बढ़ें।</string>
+    <string name="ftue_provider_installed">इंस्टॉल है</string>
+
+    <string name="ftue_location_title">पिकअप अपने आप पहचानें</string>
+    <string name="ftue_location_body">लोकेशन अनुमति से RideSync आपका पिकअप और नज़दीकी सेव की गई जगहें अपने आप चुन लेता है। सटीक या अनुमानित लोकेशन दोनों चलेंगी—बैकग्राउंड लोकेशन कभी नहीं माँगी जाती।</string>
+    <string name="ftue_location_status_not_asked">अभी लोकेशन की अनुमति नहीं दी गई है।</string>
+    <string name="ftue_location_status_precise">सटीक लोकेशन चालू · GPS तैयार</string>
+    <string name="ftue_location_status_approx">अनुमानित लोकेशन चालू · GPS तैयार</string>
+    <string name="ftue_location_status_gps_off">अनुमति मिल गई है, लेकिन फोन का GPS (लोकेशन) बंद है।</string>
+    <string name="ftue_location_status_denied">लोकेशन अनुमति नहीं मिली। आप हमेशा खुद पता लिखकर या पिन से चुन सकते हैं।</string>
+    <string name="ftue_enable_location_cta">लोकेशन चालू करें</string>
+    <string name="ftue_turn_on_gps_cta">GPS चालू करें</string>
+    <string name="ftue_enter_manually_cta">खुद चुनें</string>
+
+    <string name="ftue_accessibility_title">लाइव किराया तुलना चालू करें</string>
+    <string name="ftue_accessibility_body">अगर आप चाहते हैं कि RideSync खुद ऐप्स के अंदर से लाइव किराया और ETA पढ़कर दिखाए, तो Android की वैकल्पिक एक्सेसिबिलिटी सेवा चालू करें।</string>
+    <string name="ftue_accessibility_status_enabled">RideSync राइड ऑटोमेशन चालू है ✓</string>
+    <string name="ftue_accessibility_status_disabled">वैकल्पिक सेटअप · अभी बंद है</string>
+    <string name="ftue_continue_without_automation">बिना ऑटोमेशन के आगे बढ़ें</string>
+    <string name="ftue_finish_setup">RideSync खोलें</string>
+    <string name="ftue_back_desc">पिछला चरण</string>
+
+    <!-- Screen 6 & Contextual Product Tour -->
+    <string name="ftue_first_scan_banner_no_auto">मंज़िल चुनें और ऐप्स खोलने के लिए स्कैन टैप करें, या नीचे अनुमानित किराया देखें।</string>
+    <string name="ftue_first_scan_banner_ready">आप तैयार हैं—मंज़िल चुनें और लाइव किराया देखने के लिए स्कैन टैप करें।</string>
+    <string name="ftue_first_comparison_done_banner">पहली तुलना पूरी! %1$s में सबसे सस्ता लाइव किराया: %2$s (%3$s)। नोट: स्कैन से पहले दिखने वाली रेंज दूरी का अनुमान होती हैं; लाइव कीमतें ऐप्स से आती हैं।</string>
+    <string name="ftue_fare_difference_note">अनुमानित किराया दूरी के हिसाब से होता है; लाइव किराया स्कैन करने पर ऐप्स से सीधे आता है।</string>
+
+    <string name="tour_skip">छोड़ें</string>
+    <string name="tour_next">आगे</string>
+    <string name="tour_done">समझ गया</string>
+    <string name="tour_step_counter">%2$d में से %1$d</string>
+
+    <string name="tour_pickup_title">पिकअप लोकेशन</string>
+    <string name="tour_pickup_desc">अनुमति मिलने पर पिकअप अपने आप भर जाता है, या बदलने के लिए यहाँ टैप करें।</string>
+    <string name="tour_dropoff_title">मंज़िल चुनें</string>
+    <string name="tour_dropoff_desc">जहाँ जाना है वहाँ के लिए टैप करें—आपकी लेबल की हुई जगहें 1-टैप में दिखती हैं।</string>
+    <string name="tour_category_title">राइड टाइप चुनें</string>
+    <string name="tour_category_desc">ऑटो या मिनी जैसा एक विकल्प चुनें, या एक साथ कई राइड टाइप की तुलना करें।</string>
+    <string name="tour_providers_title">डिफ़ॉल्ट ऐप्स चुनें</string>
+    <string name="tour_providers_desc">तय करें कि स्कैन करने पर कौन-से ऐप्स चलें और नतीजों में दिखें।</string>
+    <string name="tour_scan_title">लाइव किराया स्कैन करें</string>
+    <string name="tour_scan_desc">अनुमान दूरी के अनुसार होते हैं। लाइव कीमतें देखने को यहाँ टैप करें—ऑटो-बुकिंग हमेशा बंद रहेगी।</string>
+    <string name="tour_results_title">तुलना और सबसे सस्ता किराया</string>
+    <string name="tour_results_desc">नतीजे आने पर सबसे सस्ता लाइव किराया सबसे ऊपर बेस्ट टैग के साथ दिखेगा—बुकिंग आप खुद कन्फ़र्म करेंगे।</string>
+    <string name="tour_saved_title">सेव और लेबल की जगहें</string>
+    <string name="tour_saved_desc">घर, ऑफ़िस या हाल की जगहें 1 टैप में चुनें, या सीधे ड्रॉप सेट करने के लिए ऐप आइकन को दबाकर रखें।</string>
+
+    <string name="replay_tutorial_label">ट्यूटोरियल और गाइड</string>
+    <string name="replay_tutorial_summary">होम स्क्रीन टिप्स या 5-स्टेप सेटअप फिर से देखें</string>
+    <string name="replay_tutorial_action">ट्यूटोरियल फिर देखें</string>
+    <string name="replay_choice_title">ट्यूटोरियल फिर से देखें</string>
+    <string name="replay_choice_tour">होम स्क्रीन गाइड (त्वरित टिप्स)</string>
+    <string name="replay_choice_full">पूरा 5-स्टेप स्वागत और सेटअप</string>
 </resources>

@@ -220,4 +220,88 @@
     <string name="banner_unable_to_launch">Unable to launch %1$s</string>
     <string name="play_store_unavailable">Play Store unavailable</string>
     <string name="maps_key_notice">Add MAPS_API_KEY in local.properties for Google Maps &amp; Places search. Using Geocoder fallback for search.</string>
+
+    <!-- FTUE Onboarding & Product Tour -->
+    <string name="ftue_step_counter">%1$d / %2$d</string>
+    <string name="ftue_tagline">Compare smarter. Ride cheaper.</string>
+    <string name="ftue_welcome_subtitle">Check fares and ETAs across top cab &amp; auto apps in one place before you book.</string>
+    <string name="ftue_choose_language_heading">Choose your language</string>
+    <string name="ftue_get_started">Get Started</string>
+
+    <string name="ftue_compare_title">Compare &amp; Save Every Ride</string>
+    <string name="ftue_compare_body">Enter your pickup and destination once to compare fares and pickup times across five ride apps—no switching apps or re-typing addresses.</string>
+    <string name="ftue_supported_apps_heading">SUPPORTED PROVIDERS</string>
+    <string name="ftue_example_badge">ILLUSTRATIVE EXAMPLE · NOT LIVE QUOTES</string>
+    <string name="ftue_example_caption">Example fares and ETAs only. Live scans highlight the lowest fare available.</string>
+    <string name="ftue_example_cheapest">Cheapest</string>
+    <string name="ftue_example_row_1_app">Rapido Auto</string>
+    <string name="ftue_example_row_1_meta">3 min away</string>
+    <string name="ftue_example_row_1_fare">₹118</string>
+    <string name="ftue_example_row_2_app">Ola Auto</string>
+    <string name="ftue_example_row_2_meta">4 min away</string>
+    <string name="ftue_example_row_2_fare">₹132</string>
+    <string name="ftue_example_row_3_app">Uber Auto</string>
+    <string name="ftue_example_row_3_meta">5 min away</string>
+    <string name="ftue_example_row_3_fare">₹145</string>
+    <string name="ftue_continue">Continue</string>
+
+    <string name="ftue_connect_title">Connect Your Ride Apps</string>
+    <string name="ftue_connect_body">RideSync checks which supported apps are on your phone so you can compare them together.</string>
+    <string name="ftue_connect_recommend_two">We recommend having at least 2 ride apps installed for meaningful comparisons. You can still continue anytime.</string>
+    <string name="ftue_connect_ready_count">%1$d of %2$d ride apps installed — ready to compare!</string>
+    <string name="ftue_connect_one_installed">1 app installed. Installing one more helps compare fares side-by-side, or continue now.</string>
+    <string name="ftue_connect_none_installed">No supported ride apps detected yet. Install any app below or continue to explore fare estimates.</string>
+    <string name="ftue_provider_installed">Installed</string>
+
+    <string name="ftue_location_title">Detect Pickup Automatically</string>
+    <string name="ftue_location_body">Location access helps RideSync pinpoint your pickup spot and nearby saved places automatically. Precise or approximate location works—background location is never requested.</string>
+    <string name="ftue_location_status_not_asked">Location access has not been granted yet.</string>
+    <string name="ftue_location_status_precise">Precise location enabled · GPS ready</string>
+    <string name="ftue_location_status_approx">Approximate location enabled · GPS ready</string>
+    <string name="ftue_location_status_gps_off">Permission granted, but device Location (GPS) is turned off.</string>
+    <string name="ftue_location_status_denied">Location permission declined. You can always type or pin pickup manually.</string>
+    <string name="ftue_enable_location_cta">Enable Location</string>
+    <string name="ftue_turn_on_gps_cta">Turn On GPS</string>
+    <string name="ftue_enter_manually_cta">Enter Manually</string>
+
+    <string name="ftue_accessibility_title">Enable Live Fare Comparison</string>
+    <string name="ftue_accessibility_body">Turn on Android\'s optional Accessibility Service if you want RideSync to read live fares and ETAs directly inside supported ride apps for you.</string>
+    <string name="ftue_accessibility_status_enabled">RideSync Ride Automation is active ✓</string>
+    <string name="ftue_accessibility_status_disabled">Optional setup · Off right now</string>
+    <string name="ftue_continue_without_automation">Continue Without Automation</string>
+    <string name="ftue_finish_setup">Continue to RideSync</string>
+    <string name="ftue_back_desc">Previous onboarding step</string>
+
+    <!-- Screen 6 & Contextual Product Tour -->
+    <string name="ftue_first_scan_banner_no_auto">Set your destination and tap Scan All Apps to open ride apps, or compare estimated fares below.</string>
+    <string name="ftue_first_scan_banner_ready">Your first comparison is ready—enter a destination and tap Scan All Apps to fetch live fares.</string>
+    <string name="ftue_first_comparison_done_banner">First comparison complete! Cheapest live fare in %1$s: %2$s (%3$s). Note: Ranges shown before scanning are distance estimates; live quotes reflect real-time app prices.</string>
+    <string name="ftue_fare_difference_note">Estimated fares use route distance; live fares are read directly from each ride app when scanned.</string>
+
+    <string name="tour_skip">Skip Tour</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Got It</string>
+    <string name="tour_step_counter">%1$d of %2$d</string>
+
+    <string name="tour_pickup_title">Pickup Location</string>
+    <string name="tour_pickup_desc">Your pickup fills automatically from GPS when allowed, or tap here anytime to search or pin a different spot.</string>
+    <string name="tour_dropoff_title">Enter Destination</string>
+    <string name="tour_dropoff_desc">Tap here to choose where you want to go—saved labeled places appear for quick 1-tap selection.</string>
+    <string name="tour_category_title">Choose Ride Categories</string>
+    <string name="tour_category_desc">Pick one ride type like Auto or Mini, or select multiple categories to compare all prices in one table.</string>
+    <string name="tour_providers_title">Pick Default Apps</string>
+    <string name="tour_providers_desc">Choose which ride apps are scanned automatically and shown in your results.</string>
+    <string name="tour_scan_title">Scan for Live Fares</string>
+    <string name="tour_scan_desc">Estimated ranges are based on distance. Tap here to fetch real-time prices &amp; ETAs from your selected apps—auto-booking stays OFF.</string>
+    <string name="tour_results_title">Compare &amp; Spot the Cheapest</string>
+    <string name="tour_results_desc">Once fares load, RideSync ranks the cheapest live ride at the top with a BEST highlight—and you always confirm booking yourself.</string>
+    <string name="tour_saved_title">Saved &amp; Labeled Places</string>
+    <string name="tour_saved_desc">Access Home, Work, or recent spots in one tap, or long-press the RideSync app icon to jump straight to a labeled dropoff.</string>
+
+    <string name="replay_tutorial_label">Tutorial &amp; Walkthrough</string>
+    <string name="replay_tutorial_summary">Replay quick tips or the 5-step setup guide</string>
+    <string name="replay_tutorial_action">Replay Tutorial</string>
+    <string name="replay_choice_title">Replay Tutorial</string>
+    <string name="replay_choice_tour">Quick Product Tour (This Screen)</string>
+    <string name="replay_choice_full">Full 5-Step Welcome &amp; Setup</string>
 </resources>

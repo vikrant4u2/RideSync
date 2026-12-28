@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.LocationManager
@@ -94,6 +95,16 @@ import com.thinkingparts.ridesync.model.AutomationPhase
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
+import com.thinkingparts.ridesync.onboarding.FtueConsentStatus
+import com.thinkingparts.ridesync.onboarding.FtueLaunchDecision
+import com.thinkingparts.ridesync.onboarding.FtuePolicy
+import com.thinkingparts.ridesync.onboarding.FtueState
+import com.thinkingparts.ridesync.onboarding.FtueStep
+import com.thinkingparts.ridesync.onboarding.FtueStorage
+import com.thinkingparts.ridesync.onboarding.FtueTourContext
+import com.thinkingparts.ridesync.onboarding.FtueTourStatus
+import com.thinkingparts.ridesync.onboarding.FtueTourStepId
+import com.thinkingparts.ridesync.onboarding.OnboardingActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -131,12 +142,40 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private var pendingLocationAction = LocationAction.NONE
     private var pendingScanAction: PendingScanAction? = null
     private var awaitingAccessibilityGuideReturn = false
+    private var isOnboardingActive = false
+    private var pendingReplayTourAfterOnboarding = false
+    private var showCompletedComparisonBannerInSession = false
+    private var ftueTourSteps: List<FtueTourStepId> = emptyList()
+    private var ftueTourIndex = 0
+
+    private val onboardingLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        isOnboardingActive = false
+        val updatedFtue = refreshFtueFromViewModel()
+        val replayTour = pendingReplayTourAfterOnboarding
+        pendingReplayTourAfterOnboarding = false
+
+        if (hasLocationPermission() && viewModel.uiState.value.pickup == null) {
+            ensureLocationEnabled(LocationAction.LAUNCH_AUTO_FILL_SAVED)
+        }
+        if (updatedFtue.onboardingDismissed &&
+            (replayTour || updatedFtue.productTourStatus == FtueTourStatus.NOT_STARTED)
+        ) {
+            binding.root.post {
+                if (!isFinishing && !isDestroyed) {
+                    maybeStartContextualTour(forceReplay = replayTour)
+                }
+            }
+        }
+    }
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        refreshFtueFromViewModel()
         if (granted) {
             enableMyLocationLayerIfPermitted()
             ensureDeviceLocationEnabled(pendingLocationAction)
@@ -203,9 +242,31 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         handleDropoffShortcutIntent(intent)
 
         if (savedInstanceState == null) {
-            binding.root.post {
-                if (!isFinishing && !isDestroyed) {
-                    ensureLocationEnabled(LocationAction.LAUNCH_AUTO_FILL_SAVED)
+            val ftueStorage = FtueStorage(this)
+            val launchDecision = ftueStorage.resolveEligibilityAndPrepare()
+            val refreshedState = refreshFtueFromViewModel()
+            val resumeStep = FtuePolicy.nextResumeStep(
+                state = refreshedState,
+                liveAccessibilityEnabled = MainViewModel.isAccessibilityServiceEnabled(this)
+            )
+            val shouldOpenOnboarding = launchDecision == FtueLaunchDecision.SHOW_FTUE &&
+                !refreshedState.onboardingDismissed &&
+                resumeStep != FtueStep.FIRST_COMPARISON
+
+            if (shouldOpenOnboarding) {
+                isOnboardingActive = true
+                onboardingLauncher.launch(Intent(this, OnboardingActivity::class.java))
+            } else {
+                if (launchDecision == FtueLaunchDecision.SHOW_FTUE && !refreshedState.onboardingDismissed) {
+                    ftueStorage.markOnboardingFlowDismissed()
+                    refreshFtueFromViewModel()
+                }
+                binding.root.post {
+                    if (!isFinishing && !isDestroyed) {
+                        if (launchDecision != FtueLaunchDecision.SHOW_FTUE || hasLocationPermission()) {
+                            ensureLocationEnabled(LocationAction.LAUNCH_AUTO_FILL_SAVED)
+                        }
+                    }
                 }
             }
         }
@@ -236,6 +297,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         bannerAdView?.resume()
         enableMyLocationLayerIfPermitted()
         viewModel.refreshSystemStatus()
+        refreshFtueFromViewModel()
         consumePendingScanAfterAccessibilityReturn()
     }
 
@@ -364,6 +426,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnAppearance.setOnClickListener { showAppearanceDialog() }
         binding.rowLanguage.setOnClickListener { showLanguageDialog() }
         binding.btnLanguage.setOnClickListener { showLanguageDialog() }
+        binding.rowReplayTutorial.setOnClickListener { showReplayTutorialDialog() }
+        binding.btnReplayTutorial.setOnClickListener { showReplayTutorialDialog() }
 
         binding.btnScanAll.setOnClickListener {
             if (viewModel.uiState.value.batchScanState.isScanning) {
@@ -449,6 +513,20 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         syncCategoryChips(state.selectedCategories)
 
+        val allowAutoConfirm = FtuePolicy.canUseAutoConfirmBooking(state.ftueState)
+        binding.switchAutoConfirm.isEnabled = allowAutoConfirm
+        if (binding.switchAutoConfirm.isChecked != state.autoConfirmEnabled) {
+            suppressAutoConfirmSwitch = true
+            binding.switchAutoConfirm.isChecked = state.autoConfirmEnabled
+            suppressAutoConfirmSwitch = false
+        }
+
+        if (state.bestQuoteSummary?.liveFareText != null && !state.ftueState.firstComparisonCompleted) {
+            showCompletedComparisonBannerInSession = true
+            viewModel.markFirstComparisonCompleted()
+        }
+        renderFtueGuideBanner(state)
+
         val autoBookLabel = getString(if (state.autoConfirmEnabled) R.string.status_on else R.string.status_off)
         val localizedStatus = if (
             state.automationState.phase == AutomationPhase.IDLE &&
@@ -524,6 +602,18 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         state.userBannerMessage?.let { msg ->
             Toast.makeText(this, msg.resolve(this), Toast.LENGTH_LONG).show()
             viewModel.clearBanner()
+        }
+
+        if (!isOnboardingActive &&
+            !isPinAdjustMode &&
+            state.ftueState.onboardingDismissed &&
+            state.ftueState.productTourStatus == FtueTourStatus.NOT_STARTED
+        ) {
+            binding.root.post {
+                if (!isFinishing && !isDestroyed && !isOnboardingActive) {
+                    maybeStartContextualTour(forceReplay = false)
+                }
+            }
         }
     }
 
@@ -1665,6 +1755,25 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
         when (status) {
             MainViewModel.ScanAllStartStatus.ACCESSIBILITY_REQUIRED -> {
+                val ftueState = viewModel.uiState.value.ftueState
+                if (!ftueState.firstComparisonCompleted &&
+                    ftueState.accessibilityDisclosureStatus == FtueConsentStatus.DECLINED
+                ) {
+                    if (provider != null) {
+                        viewModel.scanProviderFare(provider)
+                    } else {
+                        val launched = viewModel.openBestEstimateProviderDirect()
+                        if (launched == null) {
+                            Toast.makeText(
+                                this,
+                                getString(R.string.ftue_first_scan_banner_no_auto),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                    viewModel.markFirstComparisonCompleted()
+                    return
+                }
                 pendingScanAction = if (provider == null) {
                     PendingScanAction.ScanAll
                 } else {
@@ -1731,6 +1840,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             navBarBottomInsetPx = bars.bottom
             binding.topMapOverlay.updatePadding(top = baseTopPad + bars.top)
+            binding.spotlightTourOverlay.setSafeInsets(bars.top, bars.bottom)
             updateBottomBarInsets()
             windowInsets
         }
@@ -1970,6 +2080,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun showScanAllInterstitialThenStart() {
+        if (FtuePolicy.shouldBlockInterstitialAd(viewModel.uiState.value.ftueState)) {
+            viewModel.scanAllApps()
+            return
+        }
         val ad = scanAllInterstitialAd
         if (ad == null) {
             viewModel.scanAllApps()
@@ -2004,6 +2118,211 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.pinCrosshairContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = mapTopPaddingPx
             bottomMargin = effectiveBottom
+        }
+    }
+
+    private fun refreshFtueFromViewModel(): FtueState {
+        val hasFine = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        return viewModel.refreshFtueState(hasFineLocation = hasFine, hasCoarseLocation = hasCoarse)
+    }
+
+    private fun renderFtueGuideBanner(state: MainUiState) {
+        val summary = state.bestQuoteSummary
+        if (showCompletedComparisonBannerInSession && summary?.liveFareText != null) {
+            binding.tvFtueGuideBanner.visibility = View.VISIBLE
+            binding.tvFtueGuideBanner.setTextColor(getColor(R.color.status_success_fg))
+            binding.tvFtueGuideBanner.setBackgroundColor(getColor(R.color.status_success_bg))
+            binding.tvFtueGuideBanner.text = getString(
+                R.string.ftue_first_comparison_done_banner,
+                summary.category.fullLabel(this),
+                summary.provider.displayName,
+                summary.liveFareText
+            )
+            return
+        }
+
+        if (state.ftueState.onboardingDismissed && !state.ftueState.firstComparisonCompleted) {
+            binding.tvFtueGuideBanner.visibility = View.VISIBLE
+            binding.tvFtueGuideBanner.setTextColor(getColor(R.color.text_primary))
+            binding.tvFtueGuideBanner.setBackgroundColor(getColor(R.color.pill_label_bg))
+            binding.tvFtueGuideBanner.text = if (state.isAccessibilityEnabled) {
+                getString(R.string.ftue_first_scan_banner_ready)
+            } else {
+                getString(R.string.ftue_first_scan_banner_no_auto)
+            }
+            return
+        }
+
+        binding.tvFtueGuideBanner.visibility = View.GONE
+    }
+
+    private fun showReplayTutorialDialog() {
+        val options = arrayOf(
+            getString(R.string.replay_choice_tour),
+            getString(R.string.replay_choice_full)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.replay_choice_title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        if (isPinAdjustMode) exitPinAdjustMode()
+                        binding.root.post { maybeStartContextualTour(forceReplay = true) }
+                    }
+                    1 -> {
+                        binding.spotlightTourOverlay.dismiss()
+                        viewModel.prepareFullOnboardingReplay()
+                        pendingReplayTourAfterOnboarding = true
+                        isOnboardingActive = true
+                        onboardingLauncher.launch(
+                            Intent(this, OnboardingActivity::class.java)
+                                .putExtra(OnboardingActivity.EXTRA_REPLAY, true)
+                        )
+                    }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun maybeStartContextualTour(forceReplay: Boolean) {
+        if (isFinishing || isDestroyed || isPinAdjustMode || isOnboardingActive) return
+        val state = viewModel.uiState.value
+        val tourContext = FtueTourContext(
+            hasPickup = state.pickup != null,
+            hasDropoff = state.dropoff != null,
+            hasMultipleCategoriesOrChanged = state.selectedCategories.size > 1 ||
+                state.selectedCategory != RideCategory.AUTO,
+            hasSavedPlaces = state.recentLocations.isNotEmpty(),
+            hasLiveQuotes = state.bestQuoteSummary?.liveFareText != null
+        )
+        val steps = FtuePolicy.buildTourSteps(tourContext, isReplay = forceReplay)
+        if (steps.isEmpty()) {
+            viewModel.completeProductTour()
+            return
+        }
+        ftueTourSteps = steps
+        ftueTourIndex = 0
+        viewModel.startProductTour()
+        showCurrentTourStep()
+    }
+
+    private fun showCurrentTourStep() {
+        while (ftueTourIndex < ftueTourSteps.size) {
+            val stepId = ftueTourSteps[ftueTourIndex]
+            val targetInfo = resolveTourTarget(stepId)
+            val targetView = targetInfo?.first
+            if (targetView == null || targetView.visibility != View.VISIBLE || targetView.width == 0) {
+                ftueTourIndex++
+                continue
+            }
+            val (_, titleRes, descRes) = targetInfo
+            val currentIdx = ftueTourIndex
+            val total = ftueTourSteps.size
+            scrollTargetIntoView(targetView) {
+                if (isFinishing || isDestroyed || isOnboardingActive) return@scrollTargetIntoView
+                binding.spotlightTourOverlay.showStep(
+                    targetView = targetView,
+                    title = getString(titleRes),
+                    description = getString(descRes),
+                    stepIndex = currentIdx,
+                    totalSteps = total,
+                    isLastStep = currentIdx == total - 1,
+                    onNext = {
+                        ftueTourIndex++
+                        if (ftueTourIndex >= ftueTourSteps.size) {
+                            binding.spotlightTourOverlay.dismiss()
+                            viewModel.completeProductTour()
+                        } else {
+                            showCurrentTourStep()
+                        }
+                    },
+                    onSkip = {
+                        binding.spotlightTourOverlay.dismiss()
+                        viewModel.skipProductTour()
+                    }
+                )
+            }
+            return
+        }
+        binding.spotlightTourOverlay.dismiss()
+        viewModel.completeProductTour()
+    }
+
+    private fun resolveTourTarget(stepId: FtueTourStepId): Triple<View, Int, Int>? = when (stepId) {
+        FtueTourStepId.PICKUP -> Triple(
+            binding.tvPickup,
+            R.string.tour_pickup_title,
+            R.string.tour_pickup_desc
+        )
+        FtueTourStepId.DROPOFF -> Triple(
+            binding.tvDropoff,
+            R.string.tour_dropoff_title,
+            R.string.tour_dropoff_desc
+        )
+        FtueTourStepId.CATEGORY -> Triple(
+            binding.chipGroupCategory,
+            R.string.tour_category_title,
+            R.string.tour_category_desc
+        )
+        FtueTourStepId.PROVIDERS -> Triple(
+            binding.btnScanAppPrefsShortcut,
+            R.string.tour_providers_title,
+            R.string.tour_providers_desc
+        )
+        FtueTourStepId.SCAN_ALL -> Triple(
+            binding.btnScanAll,
+            R.string.tour_scan_title,
+            R.string.tour_scan_desc
+        )
+        FtueTourStepId.RESULTS_AND_CHEAPEST -> Triple(
+            binding.containerProviders,
+            R.string.tour_results_title,
+            R.string.tour_results_desc
+        )
+        FtueTourStepId.SAVED_PLACES -> Triple(
+            binding.btnRecentLocations,
+            R.string.tour_saved_title,
+            R.string.tour_saved_desc
+        )
+    }
+
+    private fun scrollTargetIntoView(targetView: View, onReady: () -> Unit) {
+        val scroll = binding.scrollControls
+        var parent = targetView.parent
+        var insideScroll = false
+        while (parent is View) {
+            if (parent === scroll) {
+                insideScroll = true
+                break
+            }
+            parent = parent.parent
+        }
+        if (!insideScroll) {
+            targetView.post { onReady() }
+            return
+        }
+        val rect = Rect()
+        targetView.getDrawingRect(rect)
+        scroll.offsetDescendantRectToMyCoords(targetView, rect)
+        val scrollTop = scroll.scrollY
+        val scrollBottom = scrollTop + scroll.height
+        val margin = dp(16)
+        if (rect.top - margin < scrollTop) {
+            scroll.smoothScrollTo(0, (rect.top - margin).coerceAtLeast(0))
+            scroll.postDelayed(onReady, 220L)
+        } else if (rect.bottom + margin > scrollBottom) {
+            scroll.smoothScrollTo(0, (rect.bottom + margin - scroll.height).coerceAtLeast(0))
+            scroll.postDelayed(onReady, 220L)
+        } else {
+            targetView.post { onReady() }
         }
     }
 }

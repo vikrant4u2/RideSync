@@ -32,6 +32,12 @@ import com.thinkingparts.ridesync.model.QuoteSource
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
 import com.thinkingparts.ridesync.model.RideQuote
+import com.thinkingparts.ridesync.onboarding.FtueConsentStatus
+import com.thinkingparts.ridesync.onboarding.FtuePermissionStatus
+import com.thinkingparts.ridesync.onboarding.FtuePolicy
+import com.thinkingparts.ridesync.onboarding.FtueState
+import com.thinkingparts.ridesync.onboarding.FtueStorage
+import com.thinkingparts.ridesync.onboarding.FtueTourStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,7 +112,8 @@ data class MainUiState(
     val bestOverallSummary: String? = null,
     val automationState: AutomationState = AutomationState(),
     val batchScanState: BatchScanState = BatchScanState(),
-    val userBannerMessage: UiText? = null
+    val userBannerMessage: UiText? = null,
+    val ftueState: FtueState = FtueState()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -114,6 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appLauncher = ProviderAppLauncher(application)
     private val locationHelper = LocationHelper(application)
     private val locationStorage = LocationStorage(application)
+    private val ftueStorage = FtueStorage(application)
 
     private val _pickup = MutableStateFlow(locationStorage.loadLastPickup())
     private val _dropoff = MutableStateFlow<LocationPoint?>(null)
@@ -133,6 +141,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _installedMap = MutableStateFlow(loadInstalledMap())
     private val _batchScanState = MutableStateFlow(BatchScanState())
     private val _bannerMessage = MutableStateFlow<UiText?>(null)
+    private val _ftueState = MutableStateFlow(ftueStorage.loadState())
     private var batchScanJob: Job? = null
     private var pickupSetInSession = false
 
@@ -172,7 +181,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         AutomationStateRepository.quotes,
         AutomationStateRepository.automationState,
         _batchScanState,
-        _bannerMessage
+        _bannerMessage,
+        _ftueState
     ) { values ->
         val form = values[0] as FormSnapshot
         @Suppress("UNCHECKED_CAST")
@@ -185,6 +195,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val automationState = values[5] as AutomationState
         val batchScanState = values[6] as BatchScanState
         val banner = values[7] as UiText?
+        val ftueState = values[8] as FtueState
 
         val distance = if (form.pickup != null && form.dropoff != null) {
             LocationHelper.distanceKm(form.pickup, form.dropoff)
@@ -363,7 +374,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             bestOverallSummary = bestOverallSummary,
             automationState = automationState,
             batchScanState = batchScanState,
-            userBannerMessage = banner
+            userBannerMessage = banner,
+            ftueState = ftueState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -374,7 +386,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             preferredScanProviders = _preferredScanProviders.value,
             installedProviders = _installedMap.value,
             appearanceMode = _appearanceMode.value,
-            languageTag = _languageTag.value
+            languageTag = _languageTag.value,
+            ftueState = _ftueState.value
         )
     )
 
@@ -384,8 +397,67 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshSystemStatus() {
         val context = getApplication<Application>()
         _installedMap.value = loadInstalledMap()
-        _accessibilityEnabled.value = isAccessibilityServiceEnabled(context) ||
+        val accessibilityActive = isAccessibilityServiceEnabled(context) ||
             AutomationStateRepository.serviceConnected.value
+        _accessibilityEnabled.value = accessibilityActive
+        ftueStorage.setAccessibilityServiceEnabled(accessibilityActive)
+        _ftueState.value = ftueStorage.loadState()
+        if (!FtuePolicy.canUseAutoConfirmBooking(_ftueState.value) && _autoConfirm.value) {
+            _autoConfirm.value = false
+        }
+    }
+
+    fun refreshFtueState(
+        hasFineLocation: Boolean? = null,
+        hasCoarseLocation: Boolean? = null
+    ): FtueState {
+        if (hasFineLocation != null && hasCoarseLocation != null) {
+            val currentStatus = ftueStorage.loadState().locationPermissionStatus
+            when {
+                hasFineLocation -> ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.GRANTED_PRECISE)
+                hasCoarseLocation -> ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.GRANTED_APPROXIMATE)
+                currentStatus == FtuePermissionStatus.GRANTED_PRECISE ||
+                    currentStatus == FtuePermissionStatus.GRANTED_APPROXIMATE ->
+                    ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.DENIED)
+            }
+        }
+        val accessibilityActive = isAccessibilityServiceEnabled(getApplication()) ||
+            AutomationStateRepository.serviceConnected.value
+        _accessibilityEnabled.value = accessibilityActive
+        ftueStorage.setAccessibilityServiceEnabled(accessibilityActive)
+        val updated = ftueStorage.loadState()
+        _ftueState.value = updated
+        if (!FtuePolicy.canUseAutoConfirmBooking(updated) && _autoConfirm.value) {
+            _autoConfirm.value = false
+        }
+        return updated
+    }
+
+    fun startProductTour(): FtueState {
+        ftueStorage.setProductTourStatus(FtueTourStatus.IN_PROGRESS)
+        return ftueStorage.loadState().also { _ftueState.value = it }
+    }
+
+    fun completeProductTour(): FtueState {
+        ftueStorage.setProductTourStatus(FtueTourStatus.COMPLETED)
+        return ftueStorage.loadState().also { _ftueState.value = it }
+    }
+
+    fun skipProductTour(): FtueState {
+        ftueStorage.setProductTourStatus(FtueTourStatus.SKIPPED)
+        return ftueStorage.loadState().also { _ftueState.value = it }
+    }
+
+    fun markFirstComparisonCompleted(): FtueState {
+        if (!ftueStorage.loadState().firstComparisonCompleted) {
+            ftueStorage.markFirstComparisonCompleted()
+        }
+        return ftueStorage.loadState().also { _ftueState.value = it }
+    }
+
+    fun prepareFullOnboardingReplay(): FtueState {
+        ftueStorage.prepareFullOnboardingReplay()
+        return ftueStorage.loadState().also { _ftueState.value = it }
     }
 
     fun hasSavedPickup(): Boolean = _pickup.value != null
@@ -516,6 +588,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAutoConfirmEnabled(enabled: Boolean) {
+        if (enabled && !FtuePolicy.canUseAutoConfirmBooking(_ftueState.value)) {
+            _autoConfirm.value = false
+            return
+        }
         _autoConfirm.value = enabled
     }
 
@@ -726,7 +802,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun bookProviderRide(provider: RideProvider, category: RideCategory = _category.value) {
-        val mode = if (_autoConfirm.value) {
+        val allowAutoConfirm = FtuePolicy.canUseAutoConfirmBooking(_ftueState.value)
+        val mode = if (_autoConfirm.value && allowAutoConfirm) {
             AutomationMode.AUTO_CONFIRM_BOOKING
         } else {
             AutomationMode.COMPARE_AND_PREFILL
@@ -737,6 +814,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             targetCategories = listOf(category),
             mode = mode
         )
+    }
+
+    fun openBestEstimateProviderDirect(): RideProvider? {
+        val installed = loadInstalledMap()
+        val queue = BatchScanPlanner.buildQueue(installed, _preferredScanProviders.value)
+        val target = queue.firstOrNull() ?: return null
+        scanProviderFare(target)
+        return target
     }
 
     fun stopAutomation() {
