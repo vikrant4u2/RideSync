@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.text.TextUtils
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.libraries.places.api.model.AutocompleteSessionToken
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.accessibility.AutomationStateRepository
@@ -18,6 +19,13 @@ import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationHelper
 import com.thinkingparts.ridesync.location.LocationPointCodec
 import com.thinkingparts.ridesync.location.LocationStorage
+import com.thinkingparts.ridesync.location.PlaceSearchSuggestion
+import com.thinkingparts.ridesync.maps.FailureClassification
+import com.thinkingparts.ridesync.maps.MapsBannerUi
+import com.thinkingparts.ridesync.maps.MapsOperation
+import com.thinkingparts.ridesync.maps.MapsOperationState
+import com.thinkingparts.ridesync.maps.MapsTelemetryTracker
+import com.thinkingparts.ridesync.maps.MapsUiBannerType
 import com.thinkingparts.ridesync.model.AppAppearanceMode
 import com.thinkingparts.ridesync.model.AutomationMode
 import com.thinkingparts.ridesync.model.AutomationPhase
@@ -115,7 +123,10 @@ data class MainUiState(
     val automationState: AutomationState = AutomationState(),
     val batchScanState: BatchScanState = BatchScanState(),
     val userBannerMessage: UiText? = null,
-    val ftueState: FtueState = FtueState()
+    val ftueState: FtueState = FtueState(),
+    val isMapAvailable: Boolean = true,
+    val isNetworkAvailable: Boolean = true,
+    val mapsBanner: MapsBannerUi? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -144,6 +155,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _batchScanState = MutableStateFlow(BatchScanState())
     private val _bannerMessage = MutableStateFlow<UiText?>(null)
     private val _ftueState = MutableStateFlow(ftueStorage.loadState())
+    private val _isMapAvailable = MutableStateFlow(RideSyncApp.hasConfiguredMapsKey())
+    private val _isNetworkAvailable = MutableStateFlow(true)
+    private val _mapsBanner = MutableStateFlow<MapsBannerUi?>(null)
     private var batchScanJob: Job? = null
     private var pickupSetInSession = false
 
@@ -190,7 +204,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         AutomationStateRepository.automationState,
         _batchScanState,
         _bannerMessage,
-        _ftueState
+        _ftueState,
+        _isMapAvailable,
+        _isNetworkAvailable,
+        _mapsBanner
     ) { values ->
         val form = values[0] as FormSnapshot
         @Suppress("UNCHECKED_CAST")
@@ -204,9 +221,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val batchScanState = values[6] as BatchScanState
         val banner = values[7] as UiText?
         val ftueState = values[8] as FtueState
+        val isMapAvailable = values[9] as Boolean
+        val isNetworkAvailable = values[10] as Boolean
+        val explicitMapsBanner = values[11] as MapsBannerUi?
 
         val distance = if (form.pickup != null && form.dropoff != null) {
-            LocationHelper.distanceKm(form.pickup, form.dropoff)
+            LocationHelper.safeDistanceKm(form.pickup, form.dropoff)
         } else {
             null
         }
@@ -358,6 +378,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val scanTargetCount = BatchScanPlanner.buildQueue(installed, form.preferredScanProviders).size
         val hasAnyInstalled = installed.values.any { it }
 
+        val effectiveMapsBanner = explicitMapsBanner ?: if (
+            form.pickup != null &&
+            form.dropoff != null &&
+            distance == null &&
+            liveQuotesForSelected.isEmpty()
+        ) {
+            buildMapsBanner(MapsUiBannerType.DISTANCE_UNAVAILABLE, recentLocations.isNotEmpty())
+        } else {
+            null
+        }
+
         MainUiState(
             pickup = form.pickup,
             dropoff = form.dropoff,
@@ -383,7 +414,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             automationState = automationState,
             batchScanState = batchScanState,
             userBannerMessage = banner,
-            ftueState = ftueState
+            ftueState = ftueState,
+            isMapAvailable = isMapAvailable,
+            isNetworkAvailable = isNetworkAvailable,
+            mapsBanner = effectiveMapsBanner
         )
     }.stateIn(
         scope = viewModelScope,
@@ -395,7 +429,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             installedProviders = _installedMap.value,
             appearanceMode = _appearanceMode.value,
             languageTag = _languageTag.value,
-            ftueState = _ftueState.value
+            ftueState = _ftueState.value,
+            isMapAvailable = _isMapAvailable.value,
+            isNetworkAvailable = _isNetworkAvailable.value,
+            mapsBanner = _mapsBanner.value
         )
     )
 
@@ -608,12 +645,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun fetchCurrentLocationAsPickup() {
         viewModelScope.launch {
             _fetchingLocation.value = true
-            val point = locationHelper.getCurrentLocationPoint()
-            _fetchingLocation.value = false
-            if (point != null) {
-                setPickup(point)
-            } else {
-                _bannerMessage.value = UiText(R.string.banner_gps_failed)
+            when (val result = locationHelper.getCurrentLocationPointWithState(_isNetworkAvailable.value)) {
+                is MapsOperationState.Success -> {
+                    _fetchingLocation.value = false
+                    clearMapsBannerIfType(MapsUiBannerType.GPS_DISABLED, MapsUiBannerType.REQUEST_TIMEOUT)
+                    setPickup(result.data)
+                }
+                is MapsOperationState.PartialSuccess -> {
+                    _fetchingLocation.value = false
+                    setPickup(result.data)
+                }
+                is MapsOperationState.PermanentError -> {
+                    _fetchingLocation.value = false
+                    reportBannerType(result.bannerType)
+                    _bannerMessage.value = UiText(R.string.banner_gps_failed)
+                }
+                is MapsOperationState.RecoverableError -> {
+                    _fetchingLocation.value = false
+                    reportBannerType(result.bannerType)
+                    _bannerMessage.value = UiText(R.string.banner_gps_failed)
+                }
+                is MapsOperationState.ServiceUnavailable -> {
+                    _fetchingLocation.value = false
+                    reportBannerType(result.bannerType)
+                    _bannerMessage.value = UiText(R.string.banner_gps_failed)
+                }
+                is MapsOperationState.Cancelled, is MapsOperationState.Loading -> {
+                    _fetchingLocation.value = false
+                }
             }
         }
     }
@@ -622,19 +681,186 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun autoFillClosestPickupFromCurrentLocation() {
         viewModelScope.launch {
             _fetchingLocation.value = true
-            val gpsPoint = locationHelper.getCurrentLocationPoint()
+            val result = locationHelper.getCurrentLocationPointWithState(_isNetworkAvailable.value)
             _fetchingLocation.value = false
-            if (gpsPoint == null) {
-                if (_pickup.value == null) {
-                    _bannerMessage.value = UiText(R.string.banner_gps_failed)
+            val gpsPoint = when (result) {
+                is MapsOperationState.Success -> result.data
+                is MapsOperationState.PartialSuccess -> result.data
+                is MapsOperationState.RecoverableError -> {
+                    reportBannerType(result.bannerType)
+                    if (_pickup.value == null) _bannerMessage.value = UiText(R.string.banner_gps_failed)
+                    return@launch
                 }
-                return@launch
+                is MapsOperationState.ServiceUnavailable -> {
+                    reportBannerType(result.bannerType)
+                    if (_pickup.value == null) _bannerMessage.value = UiText(R.string.banner_gps_failed)
+                    return@launch
+                }
+                else -> {
+                    if (_pickup.value == null) _bannerMessage.value = UiText(R.string.banner_gps_failed)
+                    return@launch
+                }
             }
             if (pickupSetInSession) return@launch
             val closestSaved = LocationPointCodec.findClosest(gpsPoint, _recentLocations.value)
             setPickup(closestSaved ?: gpsPoint)
         }
     }
+
+    suspend fun searchPlacesWithState(
+        query: String,
+        sessionToken: AutocompleteSessionToken?
+    ): MapsOperationState<List<PlaceSearchSuggestion>> {
+        val state = locationHelper.searchPlacesAndFallback(
+            query = query,
+            sessionToken = sessionToken,
+            isNetworkAvailable = _isNetworkAvailable.value
+        )
+        when (state) {
+            is MapsOperationState.RecoverableError -> reportBannerType(state.bannerType)
+            is MapsOperationState.PermanentError -> reportBannerType(state.bannerType)
+            is MapsOperationState.ServiceUnavailable -> reportBannerType(state.bannerType)
+            else -> Unit
+        }
+        return state
+    }
+
+    suspend fun fetchPlaceDetailsWithState(
+        placeId: String,
+        fallbackTitle: String,
+        fallbackAddress: String,
+        sessionToken: AutocompleteSessionToken?
+    ): MapsOperationState<LocationPoint> {
+        return locationHelper.fetchPlaceDetailsResilient(
+            placeId = placeId,
+            fallbackTitle = fallbackTitle,
+            fallbackAddress = fallbackAddress,
+            sessionToken = sessionToken,
+            isNetworkAvailable = _isNetworkAvailable.value
+        )
+    }
+
+    fun onConnectivityChanged(available: Boolean) {
+        val wasAvailable = _isNetworkAvailable.value
+        _isNetworkAvailable.value = available
+        if (available && !wasAvailable) {
+            locationHelper.circuitBreaker.resetRecoverable()
+            clearMapsBannerIfType(
+                MapsUiBannerType.NETWORK_UNAVAILABLE,
+                MapsUiBannerType.REQUEST_TIMEOUT,
+                MapsUiBannerType.PLACES_UNAVAILABLE
+            )
+            if (!_isMapAvailable.value &&
+                locationHelper.circuitBreaker.allowRequest(MapsOperation.MAP_RENDER) &&
+                RideSyncApp.hasConfiguredMapsKey()
+            ) {
+                _isMapAvailable.value = true
+                MapsTelemetryTracker.onServiceRecovered(MapsOperation.MAP_RENDER)
+            }
+        } else if (!available) {
+            reportBannerType(MapsUiBannerType.NETWORK_UNAVAILABLE)
+        }
+    }
+
+    fun reportMapReady() {
+        locationHelper.circuitBreaker.recordSuccess(MapsOperation.MAP_RENDER)
+        _isMapAvailable.value = true
+        clearMapsBannerIfType(
+            MapsUiBannerType.MAPS_UNAVAILABLE,
+            MapsUiBannerType.PLAY_SERVICES_UNAVAILABLE,
+            MapsUiBannerType.REQUEST_TIMEOUT
+        )
+    }
+
+    fun reportMapUnavailable(
+        bannerType: MapsUiBannerType,
+        classification: FailureClassification = FailureClassification.SERVICE_UNAVAILABLE,
+        isPermanent: Boolean = false
+    ) {
+        _isMapAvailable.value = false
+        locationHelper.circuitBreaker.recordFailure(MapsOperation.MAP_RENDER, classification, isPermanent)
+        MapsTelemetryTracker.onFallbackActivated(MapsOperation.MAP_RENDER, "ROUTE_ONLY_UI")
+        reportBannerType(bannerType)
+    }
+
+    fun reportBannerType(bannerType: MapsUiBannerType) {
+        _mapsBanner.value = buildMapsBanner(bannerType, _recentLocations.value.isNotEmpty())
+    }
+
+    fun retryMapsAndLocation(): Boolean {
+        locationHelper.circuitBreaker.resetAll()
+        _mapsBanner.value = null
+        val canAttemptMap = RideSyncApp.hasConfiguredMapsKey() && _isNetworkAvailable.value
+        _isMapAvailable.value = canAttemptMap
+        return canAttemptMap
+    }
+
+    private fun clearMapsBannerIfType(vararg types: MapsUiBannerType) {
+        val current = _mapsBanner.value ?: return
+        if (current.type in types) {
+            _mapsBanner.value = null
+        }
+    }
+
+    private fun buildMapsBanner(type: MapsUiBannerType, hasSavedPlaces: Boolean): MapsBannerUi =
+        when (type) {
+            MapsUiBannerType.MAPS_UNAVAILABLE -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_unavailable,
+                showRetry = true,
+                showEnterManually = true,
+                showUseSaved = hasSavedPlaces
+            )
+            MapsUiBannerType.NETWORK_UNAVAILABLE -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_network_unavailable,
+                showRetry = true,
+                showEnterManually = true,
+                showUseSaved = hasSavedPlaces
+            )
+            MapsUiBannerType.PLACES_UNAVAILABLE -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_places_unavailable,
+                showRetry = true,
+                showEnterManually = true,
+                showUseSaved = hasSavedPlaces
+            )
+            MapsUiBannerType.GPS_DISABLED -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_gps_disabled,
+                showEnterManually = true,
+                showUseSaved = hasSavedPlaces,
+                showEnableLocation = true
+            )
+            MapsUiBannerType.REQUEST_TIMEOUT -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_timeout,
+                showRetry = true,
+                showEnterManually = true
+            )
+            MapsUiBannerType.DISTANCE_UNAVAILABLE -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_distance_unavailable
+            )
+            MapsUiBannerType.PARTIAL_RESULTS -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_partial_results,
+                showRetry = true
+            )
+            MapsUiBannerType.PLAY_SERVICES_UNAVAILABLE -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_play_services_unavailable,
+                showRetry = true,
+                showEnterManually = true,
+                showUseSaved = hasSavedPlaces
+            )
+            MapsUiBannerType.PERMANENT_CONFIG_ISSUE -> MapsBannerUi(
+                type = type,
+                messageResId = R.string.maps_error_config_issue,
+                showEnterManually = true,
+                showUseSaved = hasSavedPlaces
+            )
+        }
 
     suspend fun searchFallbackLocations(query: String): List<LocationPoint> =
         locationHelper.searchAddressFallback(query)
@@ -728,6 +954,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val targetCategories = orderedSelectedCategories()
         batchScanJob = viewModelScope.launch {
             var completedCount = 0
+            var succeededCount = 0
+            var failedCount = 0
             var cancelled = false
 
             for ((index, provider) in queue.withIndex()) {
@@ -751,6 +979,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 val launched = appLauncher.launchProvider(provider, pickup, dropoff)
                 if (launched !is LaunchResult.LaunchedApp) {
+                    failedCount++
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
@@ -775,6 +1004,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 if (stepResult == null) {
+                    failedCount++
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
@@ -782,6 +1012,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 } else {
                     completedCount++
+                    if (stepResult.phase == AutomationPhase.FAILED) {
+                        failedCount++
+                    } else {
+                        succeededCount++
+                    }
                 }
 
                 if (index < queue.lastIndex) {
@@ -796,6 +1031,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     provider = null,
                     message = appStr(R.string.status_scan_complete, completedCount, queue.size)
                 )
+                if (succeededCount > 0 && failedCount > 0) {
+                    reportBannerType(MapsUiBannerType.PARTIAL_RESULTS)
+                }
                 bringAppToForeground()
             }
         }

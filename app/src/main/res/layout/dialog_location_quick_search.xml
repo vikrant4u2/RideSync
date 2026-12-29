@@ -25,13 +25,12 @@
         android:textSize="18sp"
         android:textStyle="bold" />
 
+    <!-- Debounced Location Search Input (Places + Geocoder fallback + Manual Address) -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardSearchNewPlace"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:clickable="true"
-        android:focusable="true"
         app:cardBackgroundColor="@color/brand_surface"
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
@@ -43,8 +42,8 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="12dp">
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp">
 
             <ImageView
                 android:layout_width="20dp"
@@ -52,29 +51,142 @@
                 android:contentDescription="@null"
                 android:src="@drawable/ic_search" />
 
-            <TextView
-                android:id="@+id/tvSearchNewHint"
+            <EditText
+                android:id="@+id/etLocationQuery"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="@string/search_new_address_hint"
-                android:textColor="@color/text_secondary"
+                android:background="@android:color/transparent"
+                android:hint="@string/search_new_address_hint"
+                android:imeOptions="actionSearch"
+                android:inputType="textPostalAddress"
+                android:maxLines="1"
+                android:paddingVertical="10dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
                 android:textSize="14sp" />
+
+            <ProgressBar
+                android:id="@+id/progressSearchPlaces"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:visibility="gone" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
     <TextView
+        android:id="@+id/tvSearchStatusBanner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="6dp"
+        android:layout_marginTop="6dp"
+        android:text="@string/search_min_chars_hint"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <!-- Manual address confirmation / Retry row when search fails or offline -->
+    <LinearLayout
+        android:id="@+id/rowSearchFallbackActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnUseManualAddress"
+            style="@style/Widget.RideSync.Button.Compact.Tonal"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRetrySearch"
+            style="@style/Widget.RideSync.Button.Compact.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/maps_action_retry"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Search Suggestions List -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollSearchSuggestions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/containerSearchSuggestions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Manual Coordinate Entry Toggle & Section -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnToggleManualCoords"
+        style="@style/Widget.RideSync.Button.Compact.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/manual_coords_toggle"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/layoutManualCoords"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/etManualCoords"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_recent_pill"
+            android:hint="@string/manual_coords_hint"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnApplyManualCoords"
+            style="@style/Widget.RideSync.Button.Compact.Filled"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/manual_coords_apply"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvLabeledPlacesHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp"
         android:text="@string/quick_access_labeled_places"
         android:textColor="@color/text_secondary"
         android:textSize="11.5sp"
         android:textStyle="bold" />
 
-    <ScrollView
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
@@ -83,5 +195,5 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
-    </ScrollView>
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>

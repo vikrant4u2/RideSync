@@ -71,6 +71,44 @@ data class LocationPoint(
 ) {
     fun displayTitle(): String =
         if (!label.isNullOrBlank()) "$label · $name" else name
+
+    fun hasValidCoordinates(): Boolean = isValidCoordinates(latitude, longitude)
+
+    companion object {
+        fun isValidCoordinates(lat: Double, lng: Double): Boolean =
+            lat.isFinite() &&
+                lng.isFinite() &&
+                lat in -90.0..90.0 &&
+                lng in -180.0..180.0 &&
+                !(lat == 0.0 && lng == 0.0)
+
+        fun addressOnly(
+            address: String,
+            name: String = address.substringBefore(",").trim().ifBlank { address }
+        ): LocationPoint = LocationPoint(
+            name = name.trim(),
+            address = address.trim(),
+            latitude = Double.NaN,
+            longitude = Double.NaN
+        )
+
+        /** Parses `"lat, lng"` or `"lat lng"` strings and rejects out-of-range or null-island coordinates. */
+        fun parseManualCoordinates(raw: String): Pair<Double, Double>? {
+            val cleaned = raw.trim()
+            if (cleaned.isEmpty()) return null
+            val parts = cleaned.split(Regex("""\s*[,;\s]\s*"""))
+            if (parts.size != 2) return null
+            val lat = parts[0].toDoubleOrNull() ?: return null
+            val lng = parts[1].toDoubleOrNull() ?: return null
+            return if (isValidCoordinates(lat, lng)) lat to lng else null
+        }
+
+        fun sanitizeManualAddress(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.length < 3) return null
+            return trimmed
+        }
+    }
 }
 
 enum class QuoteSource {

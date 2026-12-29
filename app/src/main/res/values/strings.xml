@@ -15,7 +15,7 @@
     <string name="adjust_pin">Adjust Pin</string>
     <string name="done">Done</string>
     <string name="saved_count_format">Saved (%1$d)</string>
-    <string name="route_distance_format">Route distance: %1$.1f km</string>
+    <string name="route_distance_format">Approx. straight-line: %1$.1f km</string>
     <string name="adjust_pin_content_desc">Adjust map pin</string>
     <string name="pin_target_pickup">Pickup</string>
     <string name="pin_target_drop">Drop</string>
@@ -304,4 +304,31 @@
     <string name="replay_choice_title">Replay Tutorial</string>
     <string name="replay_choice_tour">Quick Product Tour (This Screen)</string>
     <string name="replay_choice_full">Full 5-Step Welcome &amp; Setup</string>
+
+    <!-- Google Maps, Places & Location Error Handling -->
+    <string name="maps_error_unavailable">Map is temporarily unavailable. You can still enter your locations manually.</string>
+    <string name="maps_error_network_unavailable">No internet connection. Check your connection and try again.</string>
+    <string name="maps_error_places_unavailable">Location search is temporarily unavailable. Enter your address manually.</string>
+    <string name="maps_error_gps_disabled">Enable location services or enter your pickup manually.</string>
+    <string name="maps_error_timeout">This is taking longer than expected. Please try again.</string>
+    <string name="maps_error_distance_unavailable">Route distance is unavailable. Live fares may still be retrieved.</string>
+    <string name="maps_error_partial_results">Some ride providers are unavailable. Showing available results.</string>
+    <string name="maps_error_play_services_unavailable">Google Play Services is unavailable or outdated. You can still enter locations manually.</string>
+    <string name="maps_error_config_issue">Map service setup is unavailable. Manual entry and live fare scans still work.</string>
+
+    <string name="maps_action_retry">Retry</string>
+    <string name="maps_action_enter_manually">Enter Manually</string>
+    <string name="maps_action_use_saved">Use Saved Location</string>
+    <string name="maps_action_enable_location">Enable Location</string>
+
+    <string name="search_min_chars_hint">Type at least 3 characters to search places</string>
+    <string name="search_searching_hint">Searching places…</string>
+    <string name="search_places_fallback_notice">Showing offline/device fallback results. Live fare scans still work.</string>
+    <string name="search_use_manual_address">Use typed address: \"%1$s\"</string>
+    <string name="manual_coords_toggle">Or enter coordinates (lat, lng)</string>
+    <string name="manual_coords_hint">e.g. 12.9716, 77.5946</string>
+    <string name="manual_coords_invalid">Enter valid coordinates (-90 to 90 lat, -180 to 180 lng, non-zero).</string>
+    <string name="manual_address_invalid">Please enter at least 3 characters for the address.</string>
+    <string name="manual_coords_apply">Use Coordinates</string>
+    <string name="manual_coords_title_format">Coordinates (%1$.4f, %2$.4f)</string>
 </resources>

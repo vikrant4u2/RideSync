@@ -9,9 +9,14 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -47,6 +52,8 @@ import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ResolvableApiException
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
@@ -54,6 +61,7 @@ import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.SupportMapFragment
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -62,13 +70,7 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
-import com.google.android.libraries.places.api.Places
-import com.google.android.libraries.places.api.model.AutocompletePrediction
 import com.google.android.libraries.places.api.model.AutocompleteSessionToken
-import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.api.net.FetchPlaceRequest
-import com.google.android.libraries.places.widget.PlaceAutocomplete
-import com.google.android.libraries.places.widget.PlaceAutocompleteActivity
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -90,11 +92,18 @@ import com.thinkingparts.ridesync.databinding.ItemScanAppOptionBinding
 import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationPointCodec
+import com.thinkingparts.ridesync.location.PlaceSearchSuggestion
+import com.thinkingparts.ridesync.maps.FailureClassification
+import com.thinkingparts.ridesync.maps.MapsBannerUi
+import com.thinkingparts.ridesync.maps.MapsOperationState
+import com.thinkingparts.ridesync.maps.MapsRetryExecutor
+import com.thinkingparts.ridesync.maps.MapsUiBannerType
 import com.thinkingparts.ridesync.model.AppAppearanceMode
 import com.thinkingparts.ridesync.model.AutomationPhase
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
+import kotlinx.coroutines.delay
 import com.thinkingparts.ridesync.onboarding.FtueConsentStatus
 import com.thinkingparts.ridesync.onboarding.FtueLaunchDecision
 import com.thinkingparts.ridesync.onboarding.FtuePolicy
@@ -147,6 +156,28 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private var showCompletedComparisonBannerInSession = false
     private var ftueTourSteps: List<FtueTourStepId> = emptyList()
     private var ftueTourIndex = 0
+    private var mapLoadTimeoutJob: Job? = null
+    private var networkCallbackRegistered = false
+    private var lastAppliedMapAvailable: Boolean? = null
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                viewModel.onConnectivityChanged(true)
+                if (googleMap == null && viewModel.uiState.value.isMapAvailable) {
+                    requestMapInitialization()
+                }
+            }
+        }
+
+        override fun onLost(network: Network) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                viewModel.onConnectivityChanged(isCurrentlyOnline())
+            }
+        }
+    }
 
     private val onboardingLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -181,6 +212,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             ensureDeviceLocationEnabled(pendingLocationAction)
         } else {
             pendingLocationAction = LocationAction.NONE
+            viewModel.reportBannerType(MapsUiBannerType.GPS_DISABLED)
             Toast.makeText(this, getString(R.string.location_permission_denied), Toast.LENGTH_SHORT).show()
         }
     }
@@ -193,32 +225,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         if (result.resultCode == RESULT_OK) {
             enableMyLocationLayerIfPermitted()
             runLocationAction(action)
-        }
-    }
-
-    private val placesAutocompleteLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val data = result.data ?: return@registerForActivityResult
-        when (result.resultCode) {
-            PlaceAutocompleteActivity.RESULT_OK -> {
-                val prediction = PlaceAutocomplete.getPredictionFromIntent(data) ?: return@registerForActivityResult
-                val sessionToken = PlaceAutocomplete.getSessionTokenFromIntent(data)
-                fetchSelectedPlaceDetails(prediction, sessionToken)
-            }
-            PlaceAutocompleteActivity.RESULT_ERROR -> {
-                val status = PlaceAutocomplete.getResultStatusFromIntent(data)
-                val reason = "${status?.statusCode ?: getString(R.string.unknown_code)}: ${
-                    status?.statusMessage ?: getString(R.string.unknown_error)
-                }"
-                Log.e("RideSyncPlaces", "Places Autocomplete RESULT_ERROR $reason")
-                Toast.makeText(
-                    this,
-                    getString(R.string.places_api_error_toast, reason),
-                    Toast.LENGTH_LONG
-                ).show()
-                showFallbackSearchDialog(activeSearchTarget, reason)
-            }
+        } else if (!isDeviceLocationEnabled()) {
+            viewModel.reportBannerType(MapsUiBannerType.GPS_DISABLED)
         }
     }
 
@@ -229,8 +237,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         applySystemBarInsets()
 
-        val mapFragment = supportFragmentManager.findFragmentById(R.id.mapFragment) as SupportMapFragment
-        mapFragment.getMapAsync(this)
+        viewModel.onConnectivityChanged(isCurrentlyOnline())
+        requestMapInitialization()
 
         binding.tvMapsKeyNotice.visibility =
             if (RideSyncApp.hasConfiguredMapsKey()) View.GONE else View.VISIBLE
@@ -292,9 +300,20 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         ).show()
     }
 
+    override fun onStart() {
+        super.onStart()
+        registerConnectivityMonitoring()
+    }
+
+    override fun onStop() {
+        unregisterConnectivityMonitoring()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         bannerAdView?.resume()
+        viewModel.onConnectivityChanged(isCurrentlyOnline())
         enableMyLocationLayerIfPermitted()
         viewModel.refreshSystemStatus()
         refreshFtueFromViewModel()
@@ -307,6 +326,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     override fun onDestroy() {
+        mapLoadTimeoutJob?.cancel()
         bannerAdView?.destroy()
         bannerAdView = null
         scanAllInterstitialAd?.fullScreenContentCallback = null
@@ -315,10 +335,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     override fun onMapReady(map: GoogleMap) {
+        mapLoadTimeoutJob?.cancel()
         googleMap = map
+        viewModel.reportMapReady()
         map.uiSettings.isZoomControlsEnabled = false
         map.uiSettings.isMapToolbarEnabled = false
         map.uiSettings.isMyLocationButtonEnabled = true
+        map.setOnMapLoadedCallback {
+            viewModel.reportMapReady()
+        }
         updateMapViewportPadding()
         val defaultCity = LatLng(12.9716, 77.5946) // Bengaluru default center
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(defaultCity, 12f))
@@ -503,6 +528,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         } else {
             binding.tvDistanceSummary.visibility = View.GONE
         }
+
+        applyMapAvailabilityUi(state)
+        renderMapsFallbackBanner(state)
 
         if (state.recentLocations.isNotEmpty()) {
             binding.btnRecentLocations.visibility = View.VISIBLE
@@ -995,58 +1023,266 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun openLocationSearch(target: SearchTarget) {
         activeSearchTarget = target
+        showLocationSearchSheet(target)
+    }
+
+    private fun showLocationSearchSheet(target: SearchTarget) {
         val labeledPlaces = LocationPointCodec.labeledPlaces(viewModel.uiState.value.recentLocations)
-        if (labeledPlaces.isEmpty()) {
-            launchSearchInput(target)
-        } else {
-            showLocationQuickSearchSheet(target, labeledPlaces)
-        }
-    }
-
-    private fun launchSearchInput(target: SearchTarget) {
-        if (RideSyncApp.hasConfiguredMapsKey()) {
-            RideSyncApp.ensurePlacesInitialized(this)
-            val intent = PlaceAutocomplete.createIntent(this) { }
-            placesAutocompleteLauncher.launch(intent)
-        } else {
-            showFallbackSearchDialog(target)
-        }
-    }
-
-    private fun showLocationQuickSearchSheet(
-        target: SearchTarget,
-        labeledPlaces: List<LocationPoint>
-    ) {
         val sheet = BottomSheetDialog(this)
         val sheetBinding = DialogLocationQuickSearchBinding.inflate(layoutInflater)
         sheetBinding.tvQuickSearchTitle.text = getString(
             if (target == SearchTarget.PICKUP) R.string.set_pickup_location_title
             else R.string.set_dropoff_location_title
         )
-        sheetBinding.tvSearchNewHint.text = getString(
+        sheetBinding.etLocationQuery.hint = getString(
             if (target == SearchTarget.PICKUP) R.string.search_pickup_address_hint
             else R.string.search_dropoff_address_hint
         )
 
-        sheetBinding.cardSearchNewPlace.setOnClickListener {
-            sheet.dismiss()
-            launchSearchInput(target)
+        var searchJob: Job? = null
+        var sessionToken: AutocompleteSessionToken? = if (RideSyncApp.hasConfiguredMapsKey()) {
+            AutocompleteSessionToken.newInstance()
+        } else {
+            null
         }
 
-        labeledPlaces.forEachIndexed { index, point ->
-            sheetBinding.containerLabeledPlaces.addView(
-                buildLabeledPlaceQuickRow(point) {
-                    sheet.dismiss()
-                    applySearchResult(point)
+        fun runSearch(rawQuery: String) {
+            searchJob?.cancel()
+            val clean = rawQuery.trim()
+            if (clean.length < MapsRetryExecutor.MIN_SEARCH_QUERY_LENGTH) {
+                sheetBinding.progressSearchPlaces.visibility = View.GONE
+                sheetBinding.scrollSearchSuggestions.visibility = View.GONE
+                sheetBinding.rowSearchFallbackActions.visibility = View.GONE
+                sheetBinding.tvSearchStatusBanner.text = getString(R.string.search_min_chars_hint)
+                return
+            }
+
+            searchJob = lifecycleScope.launch {
+                delay(MapsRetryExecutor.AUTOCOMPLETE_DEBOUNCE_MS)
+                sheetBinding.progressSearchPlaces.visibility = View.VISIBLE
+                sheetBinding.tvSearchStatusBanner.text = getString(R.string.search_searching_hint)
+                sheetBinding.rowSearchFallbackActions.visibility = View.GONE
+
+                when (val result = viewModel.searchPlacesWithState(clean, sessionToken)) {
+                    is MapsOperationState.Success -> {
+                        sheetBinding.progressSearchPlaces.visibility = View.GONE
+                        renderSearchSuggestions(sheet, sheetBinding, result.data, clean, sessionToken) {
+                            sessionToken = AutocompleteSessionToken.newInstance()
+                        }
+                        if (result.data.isEmpty()) {
+                            sheetBinding.tvSearchStatusBanner.text = getString(R.string.no_matching_places)
+                            showManualAddressOption(sheet, sheetBinding, clean, showRetry = false) {
+                                runSearch(clean)
+                            }
+                        } else {
+                            sheetBinding.tvSearchStatusBanner.visibility = View.GONE
+                        }
+                    }
+                    is MapsOperationState.PartialSuccess -> {
+                        sheetBinding.progressSearchPlaces.visibility = View.GONE
+                        sheetBinding.tvSearchStatusBanner.visibility = View.VISIBLE
+                        sheetBinding.tvSearchStatusBanner.text = getString(R.string.search_places_fallback_notice)
+                        renderSearchSuggestions(sheet, sheetBinding, result.data, clean, sessionToken) {
+                            sessionToken = AutocompleteSessionToken.newInstance()
+                        }
+                    }
+                    is MapsOperationState.RecoverableError,
+                    is MapsOperationState.PermanentError,
+                    is MapsOperationState.ServiceUnavailable -> {
+                        sheetBinding.progressSearchPlaces.visibility = View.GONE
+                        sheetBinding.scrollSearchSuggestions.visibility = View.GONE
+                        sheetBinding.tvSearchStatusBanner.visibility = View.VISIBLE
+                        sheetBinding.tvSearchStatusBanner.text = when (result) {
+                            is MapsOperationState.RecoverableError -> bannerMessageForType(result.bannerType)
+                            is MapsOperationState.PermanentError -> bannerMessageForType(result.bannerType)
+                            is MapsOperationState.ServiceUnavailable -> bannerMessageForType(result.bannerType)
+                            else -> getString(R.string.maps_error_places_unavailable)
+                        }
+                        val canRetry = result is MapsOperationState.RecoverableError
+                        showManualAddressOption(sheet, sheetBinding, clean, showRetry = canRetry) {
+                            runSearch(clean)
+                        }
+                    }
+                    is MapsOperationState.Cancelled, is MapsOperationState.Loading -> {
+                        sheetBinding.progressSearchPlaces.visibility = View.GONE
+                    }
                 }
-            )
-            if (index < labeledPlaces.lastIndex) {
-                sheetBinding.containerLabeledPlaces.addView(buildDividerView())
             }
         }
 
+        sheetBinding.etLocationQuery.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                sheetBinding.tvSearchStatusBanner.visibility = View.VISIBLE
+                runSearch(s?.toString().orEmpty())
+            }
+        })
+
+        sheetBinding.btnToggleManualCoords.setOnClickListener {
+            val isVisible = sheetBinding.layoutManualCoords.visibility == View.VISIBLE
+            sheetBinding.layoutManualCoords.visibility = if (isVisible) View.GONE else View.VISIBLE
+        }
+        sheetBinding.btnApplyManualCoords.setOnClickListener {
+            val parsed = LocationPoint.parseManualCoordinates(sheetBinding.etManualCoords.text.toString())
+            if (parsed == null) {
+                Toast.makeText(this, getString(R.string.manual_coords_invalid), Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            val (lat, lng) = parsed
+            sheetBinding.progressSearchPlaces.visibility = View.VISIBLE
+            lifecycleScope.launch {
+                val point = viewModel.resolveMapPin(
+                    latitude = lat,
+                    longitude = lng,
+                    fallbackTitle = getString(R.string.manual_coords_title_format, lat, lng)
+                )
+                sheetBinding.progressSearchPlaces.visibility = View.GONE
+                sheet.dismiss()
+                applySearchResult(point)
+            }
+        }
+
+        if (labeledPlaces.isEmpty()) {
+            sheetBinding.tvLabeledPlacesHeader.visibility = View.GONE
+        } else {
+            sheetBinding.tvLabeledPlacesHeader.visibility = View.VISIBLE
+            labeledPlaces.forEachIndexed { index, point ->
+                sheetBinding.containerLabeledPlaces.addView(
+                    buildLabeledPlaceQuickRow(point) {
+                        sheet.dismiss()
+                        applySearchResult(point)
+                    }
+                )
+                if (index < labeledPlaces.lastIndex) {
+                    sheetBinding.containerLabeledPlaces.addView(buildDividerView())
+                }
+            }
+        }
+
+        sheet.setOnDismissListener { searchJob?.cancel() }
         sheet.setContentView(sheetBinding.root)
         sheet.show()
+    }
+
+    private fun showManualAddressOption(
+        sheet: BottomSheetDialog,
+        sheetBinding: DialogLocationQuickSearchBinding,
+        rawAddress: String,
+        showRetry: Boolean,
+        onRetry: () -> Unit
+    ) {
+        val clean = LocationPoint.sanitizeManualAddress(rawAddress)
+        if (clean == null) {
+            sheetBinding.rowSearchFallbackActions.visibility = View.GONE
+            return
+        }
+        sheetBinding.rowSearchFallbackActions.visibility = View.VISIBLE
+        sheetBinding.btnUseManualAddress.text = getString(R.string.search_use_manual_address, clean)
+        sheetBinding.btnUseManualAddress.setOnClickListener {
+            sheet.dismiss()
+            applySearchResult(LocationPoint.addressOnly(clean))
+        }
+        sheetBinding.btnRetrySearch.visibility = if (showRetry) View.VISIBLE else View.GONE
+        sheetBinding.btnRetrySearch.setOnClickListener { onRetry() }
+    }
+
+    private fun renderSearchSuggestions(
+        sheet: BottomSheetDialog,
+        sheetBinding: DialogLocationQuickSearchBinding,
+        suggestions: List<PlaceSearchSuggestion>,
+        rawQuery: String,
+        sessionToken: AutocompleteSessionToken?,
+        onPlaceResolved: () -> Unit
+    ) {
+        sheetBinding.containerSearchSuggestions.removeAllViews()
+        if (suggestions.isEmpty()) {
+            sheetBinding.scrollSearchSuggestions.visibility = View.GONE
+            return
+        }
+        sheetBinding.scrollSearchSuggestions.visibility = View.VISIBLE
+        suggestions.forEachIndexed { index, suggestion ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+                isClickable = true
+                isFocusable = true
+                val outValue = android.util.TypedValue()
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+                setBackgroundResource(outValue.resourceId)
+                setOnClickListener {
+                    val resolved = suggestion.resolvedPoint
+                    if (resolved != null) {
+                        sheet.dismiss()
+                        applySearchResult(resolved)
+                        return@setOnClickListener
+                    }
+                    val placeId = suggestion.placeId ?: return@setOnClickListener
+                    sheetBinding.progressSearchPlaces.visibility = View.VISIBLE
+                    lifecycleScope.launch {
+                        val details = viewModel.fetchPlaceDetailsWithState(
+                            placeId = placeId,
+                            fallbackTitle = suggestion.title,
+                            fallbackAddress = suggestion.subtitle,
+                            sessionToken = sessionToken
+                        )
+                        sheetBinding.progressSearchPlaces.visibility = View.GONE
+                        onPlaceResolved()
+                        when (details) {
+                            is MapsOperationState.Success -> {
+                                sheet.dismiss()
+                                applySearchResult(details.data)
+                            }
+                            is MapsOperationState.PartialSuccess -> {
+                                sheet.dismiss()
+                                applySearchResult(details.data)
+                            }
+                            else -> {
+                                val fallbackText = LocationPoint.sanitizeManualAddress(
+                                    "${suggestion.title}, ${suggestion.subtitle}".ifBlank { rawQuery }
+                                )
+                                if (fallbackText != null) {
+                                    sheet.dismiss()
+                                    applySearchResult(
+                                        LocationPoint.addressOnly(
+                                            address = fallbackText,
+                                            name = suggestion.title.ifBlank { fallbackText }
+                                        )
+                                    )
+                                } else {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        getString(R.string.place_lookup_failed),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val titleTv = TextView(this).apply {
+                text = suggestion.title
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(getColor(R.color.text_primary))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            val subTv = TextView(this).apply {
+                text = suggestion.subtitle
+                textSize = 12f
+                setTextColor(getColor(R.color.text_secondary))
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            row.addView(titleTv)
+            row.addView(subTv)
+            sheetBinding.containerSearchSuggestions.addView(row)
+            if (index < suggestions.lastIndex) {
+                sheetBinding.containerSearchSuggestions.addView(buildDividerView())
+            }
+        }
     }
 
     private fun buildLabeledPlaceQuickRow(
@@ -1103,133 +1339,6 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         return row
     }
 
-    private fun fetchSelectedPlaceDetails(
-        prediction: AutocompletePrediction,
-        sessionToken: AutocompleteSessionToken?
-    ) {
-        val fields = listOf(
-            Place.Field.ID,
-            Place.Field.DISPLAY_NAME,
-            Place.Field.FORMATTED_ADDRESS,
-            Place.Field.LOCATION
-        )
-        val request = FetchPlaceRequest.builder(prediction.placeId, fields)
-            .apply {
-                if (sessionToken != null) setSessionToken(sessionToken)
-            }
-            .build()
-        RideSyncApp.ensurePlacesInitialized(this)
-        Places.createClient(this)
-            .fetchPlace(request)
-            .addOnSuccessListener { response ->
-                val place = response.place
-                val latLng = place.location
-                if (latLng != null) {
-                    val fallbackName = prediction.getPrimaryText(null).toString()
-                    val fallbackAddress = prediction.getFullText(null).toString()
-                    val point = LocationPoint(
-                        name = place.displayName ?: fallbackName.ifBlank { getString(R.string.selected_place_fallback) },
-                        address = place.formattedAddress ?: fallbackAddress.ifBlank { fallbackName },
-                        latitude = latLng.latitude,
-                        longitude = latLng.longitude
-                    )
-                    applySearchResult(point)
-                } else {
-                    showFallbackSearchDialog(activeSearchTarget, getString(R.string.selected_place_no_coords))
-                }
-            }
-            .addOnFailureListener { error ->
-                val reason = error.localizedMessage ?: getString(R.string.place_lookup_failed)
-                Log.e("RideSyncPlaces", "Places fetchPlace failed: $reason", error)
-                Toast.makeText(
-                    this,
-                    getString(R.string.places_api_error_toast, reason),
-                    Toast.LENGTH_LONG
-                ).show()
-                showFallbackSearchDialog(activeSearchTarget, reason)
-            }
-    }
-
-    private fun showFallbackSearchDialog(target: SearchTarget, placesError: String? = null) {
-        val labeledPlaces = LocationPointCodec.labeledPlaces(viewModel.uiState.value.recentLocations)
-        val input = EditText(this).apply {
-            hint = getString(
-                if (target == SearchTarget.PICKUP) R.string.enter_pickup_hint else R.string.enter_dropoff_hint
-            )
-            setPadding(48, 32, 48, 32)
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        val message = if (placesError != null) {
-            getString(R.string.fallback_places_error_message, placesError)
-        } else {
-            getString(R.string.fallback_no_key_message)
-        }
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(
-                if (target == SearchTarget.PICKUP) R.string.search_pickup_title else R.string.search_dropoff_title
-            )
-            .setMessage(message)
-            .setView(container)
-            .setPositiveButton(R.string.search_action, null)
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-
-        if (labeledPlaces.isNotEmpty()) {
-            val chipGroup = ChipGroup(this).apply {
-                setPadding(48, 12, 48, 0)
-                labeledPlaces.forEach { point ->
-                    addView(
-                        Chip(this@MainActivity).apply {
-                            text = "${point.label}: ${point.name}"
-                            setOnClickListener {
-                                dialog.dismiss()
-                                applySearchResult(point)
-                            }
-                        }
-                    )
-                }
-            }
-            container.addView(chipGroup)
-        }
-        container.addView(input)
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val query = input.text.toString().trim()
-                if (query.isBlank()) return@setOnClickListener
-
-                lifecycleScope.launch {
-                    val matches = viewModel.searchFallbackLocations(query)
-                    if (matches.isEmpty()) {
-                        Toast.makeText(
-                            this@MainActivity,
-                            getString(R.string.no_matching_places),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else {
-                        dialog.dismiss()
-                        showMatchPickerDialog(matches)
-                    }
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    private fun showMatchPickerDialog(matches: List<LocationPoint>) {
-        val labels = matches.map { "${it.name}\n${it.address}" }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.select_location_title)
-            .setItems(labels) { _, which ->
-                applySearchResult(matches[which])
-            }
-            .show()
-    }
-
     private fun applySearchResult(point: LocationPoint) {
         when (activeSearchTarget) {
             SearchTarget.PICKUP -> viewModel.setPickup(point)
@@ -1244,10 +1353,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val boundsBuilder = LatLngBounds.Builder()
         var pointCount = 0
 
-        val pickupLatLng = pickup?.let { LatLng(it.latitude, it.longitude) }
-        val dropoffLatLng = dropoff?.let { LatLng(it.latitude, it.longitude) }
+        val pickupLatLng = pickup?.takeIf { it.hasValidCoordinates() }?.let { LatLng(it.latitude, it.longitude) }
+        val dropoffLatLng = dropoff?.takeIf { it.hasValidCoordinates() }?.let { LatLng(it.latitude, it.longitude) }
 
-        if (pickupLatLng != null) {
+        if (pickupLatLng != null && pickup != null) {
             map.addMarker(
                 MarkerOptions()
                     .position(pickupLatLng)
@@ -1259,7 +1368,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             pointCount++
         }
 
-        if (dropoffLatLng != null) {
+        if (dropoffLatLng != null && dropoff != null) {
             map.addMarker(
                 MarkerOptions()
                     .position(dropoffLatLng)
@@ -1286,7 +1395,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 map.animateCamera(CameraUpdateFactory.newLatLngZoom(target, 15f))
             }
             2 -> {
-                map.animateCamera(CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), dp(24)))
+                runCatching {
+                    map.animateCamera(CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), dp(24)))
+                }
             }
         }
     }
@@ -1729,12 +1840,14 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     } catch (_: Exception) {
                         pendingLocationAction = LocationAction.NONE
                         if (!isDeviceLocationEnabled()) {
+                            viewModel.reportBannerType(MapsUiBannerType.GPS_DISABLED)
                             showLocationSettingsFallbackDialog()
                         }
                     }
                 } else {
                     pendingLocationAction = LocationAction.NONE
                     if (!isDeviceLocationEnabled()) {
+                        viewModel.reportBannerType(MapsUiBannerType.GPS_DISABLED)
                         showLocationSettingsFallbackDialog()
                     }
                 }
@@ -2296,6 +2409,165 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         )
     }
 
+    private fun requestMapInitialization() {
+        if (!RideSyncApp.hasConfiguredMapsKey()) {
+            viewModel.reportMapUnavailable(
+                MapsUiBannerType.PERMANENT_CONFIG_ISSUE,
+                FailureClassification.CONFIGURATION,
+                isPermanent = true
+            )
+            return
+        }
+        val playStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
+        if (playStatus != ConnectionResult.SUCCESS) {
+            viewModel.reportMapUnavailable(
+                MapsUiBannerType.PLAY_SERVICES_UNAVAILABLE,
+                FailureClassification.SERVICE_UNAVAILABLE,
+                isPermanent = !GoogleApiAvailability.getInstance().isUserResolvableError(playStatus)
+            )
+            return
+        }
+        try {
+            MapsInitializer.initialize(applicationContext)
+        } catch (_: Exception) {
+            viewModel.reportMapUnavailable(
+                MapsUiBannerType.MAPS_UNAVAILABLE,
+                FailureClassification.CONFIGURATION,
+                isPermanent = true
+            )
+            return
+        }
+
+        if (googleMap != null) {
+            viewModel.reportMapReady()
+            return
+        }
+
+        val mapFragment = supportFragmentManager.findFragmentById(R.id.mapFragment) as? SupportMapFragment
+        if (mapFragment == null) {
+            viewModel.reportMapUnavailable(MapsUiBannerType.MAPS_UNAVAILABLE)
+            return
+        }
+        mapFragment.getMapAsync(this)
+
+        mapLoadTimeoutJob?.cancel()
+        mapLoadTimeoutJob = lifecycleScope.launch {
+            delay(MAP_LOAD_TIMEOUT_MS)
+            if (googleMap == null && !isFinishing && !isDestroyed) {
+                val bannerType = if (isCurrentlyOnline()) {
+                    MapsUiBannerType.MAPS_UNAVAILABLE
+                } else {
+                    MapsUiBannerType.NETWORK_UNAVAILABLE
+                }
+                viewModel.reportMapUnavailable(
+                    bannerType,
+                    if (isCurrentlyOnline()) FailureClassification.TIMEOUT else FailureClassification.NETWORK
+                )
+            }
+        }
+    }
+
+    private fun applyMapAvailabilityUi(state: MainUiState) {
+        val available = state.isMapAvailable
+        binding.btnAdjustPins.visibility = if (available) View.VISIBLE else View.GONE
+        if (!available && isPinAdjustMode) {
+            exitPinAdjustMode()
+        }
+        if (lastAppliedMapAvailable == available) return
+        lastAppliedMapAvailable = available
+
+        binding.mapFragment.visibility = if (available) View.VISIBLE else View.GONE
+        if (!isPinAdjustMode) {
+            val rootLayout = binding.root as? ConstraintLayout ?: return
+            ConstraintSet().apply {
+                clone(rootLayout)
+                clear(R.id.mapContainer, ConstraintSet.BOTTOM)
+                clear(R.id.scrollControls, ConstraintSet.TOP)
+                if (available) {
+                    constrainHeight(R.id.mapContainer, 0)
+                    connect(R.id.mapContainer, ConstraintSet.BOTTOM, R.id.guidelineMapSplit, ConstraintSet.TOP)
+                    connect(R.id.scrollControls, ConstraintSet.TOP, R.id.guidelineMapSplit, ConstraintSet.BOTTOM)
+                } else {
+                    constrainHeight(R.id.mapContainer, ConstraintSet.WRAP_CONTENT)
+                    connect(R.id.scrollControls, ConstraintSet.TOP, R.id.mapContainer, ConstraintSet.BOTTOM)
+                }
+                applyTo(rootLayout)
+            }
+        }
+    }
+
+    private fun renderMapsFallbackBanner(state: MainUiState) {
+        val banner: MapsBannerUi? = state.mapsBanner
+        if (banner == null) {
+            binding.cardMapsFallbackBanner.visibility = View.GONE
+            return
+        }
+        binding.cardMapsFallbackBanner.visibility = View.VISIBLE
+        binding.tvMapsFallbackMessage.text = getString(banner.messageResId)
+
+        binding.btnFallbackRetry.visibility = if (banner.showRetry) View.VISIBLE else View.GONE
+        binding.btnFallbackManual.visibility = if (banner.showEnterManually) View.VISIBLE else View.GONE
+        binding.btnFallbackSaved.visibility = if (banner.showUseSaved) View.VISIBLE else View.GONE
+        binding.btnFallbackEnableLocation.visibility = if (banner.showEnableLocation) View.VISIBLE else View.GONE
+
+        binding.btnFallbackRetry.setOnClickListener {
+            viewModel.onConnectivityChanged(isCurrentlyOnline())
+            if (viewModel.retryMapsAndLocation()) {
+                requestMapInitialization()
+            } else if (!isCurrentlyOnline()) {
+                Toast.makeText(this, getString(R.string.maps_error_network_unavailable), Toast.LENGTH_SHORT).show()
+            }
+            if (state.pickup == null && hasLocationPermission() && isDeviceLocationEnabled()) {
+                viewModel.fetchCurrentLocationAsPickup()
+            }
+        }
+        binding.btnFallbackManual.setOnClickListener {
+            val target = if (viewModel.uiState.value.pickup == null) SearchTarget.PICKUP else SearchTarget.DROPOFF
+            openLocationSearch(target)
+        }
+        binding.btnFallbackSaved.setOnClickListener {
+            showRecentLocationsDialog()
+        }
+        binding.btnFallbackEnableLocation.setOnClickListener {
+            ensureLocationEnabled(LocationAction.FETCH_EXACT_GPS)
+        }
+    }
+
+    private fun bannerMessageForType(type: MapsUiBannerType): String = when (type) {
+        MapsUiBannerType.MAPS_UNAVAILABLE -> getString(R.string.maps_error_unavailable)
+        MapsUiBannerType.NETWORK_UNAVAILABLE -> getString(R.string.maps_error_network_unavailable)
+        MapsUiBannerType.PLACES_UNAVAILABLE -> getString(R.string.maps_error_places_unavailable)
+        MapsUiBannerType.GPS_DISABLED -> getString(R.string.maps_error_gps_disabled)
+        MapsUiBannerType.REQUEST_TIMEOUT -> getString(R.string.maps_error_timeout)
+        MapsUiBannerType.DISTANCE_UNAVAILABLE -> getString(R.string.maps_error_distance_unavailable)
+        MapsUiBannerType.PARTIAL_RESULTS -> getString(R.string.maps_error_partial_results)
+        MapsUiBannerType.PLAY_SERVICES_UNAVAILABLE -> getString(R.string.maps_error_play_services_unavailable)
+        MapsUiBannerType.PERMANENT_CONFIG_ISSUE -> getString(R.string.maps_error_config_issue)
+    }
+
+    private fun isCurrentlyOnline(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return true
+        val active = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(active) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun registerConnectivityMonitoring() {
+        if (networkCallbackRegistered) return
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching {
+            cm.registerDefaultNetworkCallback(networkCallback)
+            networkCallbackRegistered = true
+        }
+    }
+
+    private fun unregisterConnectivityMonitoring() {
+        if (!networkCallbackRegistered) return
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching { cm.unregisterNetworkCallback(networkCallback) }
+        networkCallbackRegistered = false
+    }
+
     private fun scrollTargetIntoView(targetView: View, onReady: () -> Unit) {
         val scroll = binding.scrollControls
         var parent = targetView.parent
@@ -2326,5 +2598,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         } else {
             targetView.post { onReady() }
         }
+    }
+
+    companion object {
+        private const val MAP_LOAD_TIMEOUT_MS = 8_000L
     }
 }

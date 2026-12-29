@@ -30,8 +30,16 @@ object ProviderDeepLinkBuilder {
         dropoff: LocationPoint
     ): String? {
         return when (provider) {
-            RideProvider.UBER -> buildUberAppSchemeLink(pickup, dropoff)
-            RideProvider.OLA -> buildOlaWebFallback(pickup, dropoff)
+            RideProvider.UBER -> if (pickup.hasValidCoordinates() && dropoff.hasValidCoordinates()) {
+                buildUberAppSchemeLink(pickup, dropoff)
+            } else {
+                null
+            }
+            RideProvider.OLA -> if (pickup.hasValidCoordinates() && dropoff.hasValidCoordinates()) {
+                buildOlaWebFallback(pickup, dropoff)
+            } else {
+                null
+            }
             RideProvider.RAPIDO -> null
             RideProvider.BHARAT_TAXI -> null
             RideProvider.NAMMA_YATRI -> null
@@ -48,15 +56,21 @@ object ProviderDeepLinkBuilder {
         pickup: LocationPoint,
         dropoff: LocationPoint
     ): String {
-        return "https://m.uber.com/ul/?action=setPickup" +
-            "&pickup[latitude]=${pickup.latitude}" +
-            "&pickup[longitude]=${pickup.longitude}" +
-            "&pickup[nickname]=${encode(pickup.name)}" +
-            "&pickup[formatted_address]=${encode(pickup.address)}" +
-            "&dropoff[latitude]=${dropoff.latitude}" +
-            "&dropoff[longitude]=${dropoff.longitude}" +
-            "&dropoff[nickname]=${encode(dropoff.name)}" +
-            "&dropoff[formatted_address]=${encode(dropoff.address)}"
+        return buildString {
+            append("https://m.uber.com/ul/?action=setPickup")
+            if (pickup.hasValidCoordinates()) {
+                append("&pickup[latitude]=${pickup.latitude}")
+                append("&pickup[longitude]=${pickup.longitude}")
+            }
+            append("&pickup[nickname]=${encode(pickup.name)}")
+            append("&pickup[formatted_address]=${encode(pickup.address)}")
+            if (dropoff.hasValidCoordinates()) {
+                append("&dropoff[latitude]=${dropoff.latitude}")
+                append("&dropoff[longitude]=${dropoff.longitude}")
+            }
+            append("&dropoff[nickname]=${encode(dropoff.name)}")
+            append("&dropoff[formatted_address]=${encode(dropoff.address)}")
+        }
     }
 
     internal fun buildUberAppSchemeLink(
@@ -76,6 +90,9 @@ object ProviderDeepLinkBuilder {
         pickup: LocationPoint,
         dropoff: LocationPoint
     ): String {
+        if (!pickup.hasValidCoordinates() || !dropoff.hasValidCoordinates()) {
+            return "olacabs://app/launch"
+        }
         return "olacabs://app/launch" +
             "?lat=${pickup.latitude}" +
             "&lng=${pickup.longitude}" +

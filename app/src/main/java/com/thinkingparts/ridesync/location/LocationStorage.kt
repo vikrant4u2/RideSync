@@ -111,17 +111,21 @@ object LocationPointCodec {
     ): List<LocationPoint> = existing.filterNot { isSameSpot(it, target) }
 
     fun isSameSpot(a: LocationPoint, b: LocationPoint): Boolean {
-        val closeCoords = abs(a.latitude - b.latitude) < 0.0001 &&
+        val closeCoords = a.hasValidCoordinates() && b.hasValidCoordinates() &&
+            abs(a.latitude - b.latitude) < 0.0001 &&
             abs(a.longitude - b.longitude) < 0.0001
         return closeCoords || (a.name.equals(b.name, ignoreCase = true) && a.address.equals(b.address, ignoreCase = true))
     }
 
-    /** Returns the candidate saved location nearest to [target], or null when [candidates] is empty. */
+    /** Returns the candidate saved location nearest to [target], or null when [candidates] has no valid coordinates. */
     fun findClosest(
         target: LocationPoint,
         candidates: List<LocationPoint>
-    ): LocationPoint? = candidates.minByOrNull { candidate ->
-        LocationHelper.distanceKm(target, candidate)
+    ): LocationPoint? {
+        if (!target.hasValidCoordinates()) return null
+        return candidates
+            .filter { it.hasValidCoordinates() }
+            .minByOrNull { candidate -> LocationHelper.distanceKm(target, candidate) }
     }
 
     /** Returns saved locations that have an explicit user label for quick access. */

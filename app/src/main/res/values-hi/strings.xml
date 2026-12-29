@@ -15,7 +15,7 @@
     <string name="adjust_pin">पिन सेट करें</string>
     <string name="done">हो गया</string>
     <string name="saved_count_format">सेव (%1$d)</string>
-    <string name="route_distance_format">रूट की दूरी: %1$.1f किमी</string>
+    <string name="route_distance_format">अनुमानित सीधी दूरी: %1$.1f किमी</string>
     <string name="adjust_pin_content_desc">मैप पिन सेट करें</string>
     <string name="pin_target_pickup">पिकअप</string>
     <string name="pin_target_drop">ड्रॉप</string>
@@ -304,4 +304,31 @@
     <string name="replay_choice_title">ट्यूटोरियल फिर से देखें</string>
     <string name="replay_choice_tour">होम स्क्रीन गाइड (त्वरित टिप्स)</string>
     <string name="replay_choice_full">पूरा 5-स्टेप स्वागत और सेटअप</string>
+
+    <!-- Google Maps, Places & Location Error Handling -->
+    <string name="maps_error_unavailable">मैप अभी उपलब्ध नहीं है। आप फिर भी अपनी लोकेशन खुद दर्ज कर सकते हैं।</string>
+    <string name="maps_error_network_unavailable">इंटरनेट कनेक्शन नहीं है। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="maps_error_places_unavailable">लोकेशन खोज अभी उपलब्ध नहीं है। अपना पता खुद लिखें।</string>
+    <string name="maps_error_gps_disabled">लोकेशन सेवा चालू करें या पिकअप खुद दर्ज करें।</string>
+    <string name="maps_error_timeout">इसमें उम्मीद से ज़्यादा समय लग रहा है। कृपया फिर कोशिश करें।</string>
+    <string name="maps_error_distance_unavailable">रूट की दूरी उपलब्ध नहीं है। फिर भी लाइव किराया देखा जा सकता है।</string>
+    <string name="maps_error_partial_results">कुछ राइड ऐप्स अभी उपलब्ध नहीं हैं। उपलब्ध नतीजे दिखा रहे हैं।</string>
+    <string name="maps_error_play_services_unavailable">Google Play Services उपलब्ध नहीं है या अपडेट चाहिए। आप पता खुद लिख सकते हैं।</string>
+    <string name="maps_error_config_issue">मैप सेवा अभी उपलब्ध नहीं है। मैन्युअल पता और लाइव स्कैन काम करते रहेंगे।</string>
+
+    <string name="maps_action_retry">फिर कोशिश करें</string>
+    <string name="maps_action_enter_manually">खुद लिखें</string>
+    <string name="maps_action_use_saved">सेव की गई जगह चुनें</string>
+    <string name="maps_action_enable_location">लोकेशन चालू करें</string>
+
+    <string name="search_min_chars_hint">जगह खोजने के लिए कम से कम 3 अक्षर लिखें</string>
+    <string name="search_searching_hint">जगहें खोज रहे हैं…</string>
+    <string name="search_places_fallback_notice">ऑफ़लाइन/फ़ोन विकल्प दिखाया जा रहा है। लाइव किराया स्कैन अभी भी काम करेगा।</string>
+    <string name="search_use_manual_address">यह पता इस्तेमाल करें: \"%1$s\"</string>
+    <string name="manual_coords_toggle">या अक्षांश/देशांतर (lat, lng) डालें</string>
+    <string name="manual_coords_hint">जैसे 12.9716, 77.5946</string>
+    <string name="manual_coords_invalid">सही निर्देशांक डालें (-90 से 90 अक्षांश, -180 से 180 देशांतर)।</string>
+    <string name="manual_address_invalid">पते के लिए कम से कम 3 अक्षर लिखें।</string>
+    <string name="manual_coords_apply">निर्देशांक चुनें</string>
+    <string name="manual_coords_title_format">निर्देशांक (%1$.4f, %2$.4f)</string>
 </resources>
