@@ -38,7 +38,9 @@ import com.thinkingparts.ridesync.onboarding.FtuePolicy
 import com.thinkingparts.ridesync.onboarding.FtueState
 import com.thinkingparts.ridesync.onboarding.FtueStorage
 import com.thinkingparts.ridesync.onboarding.FtueTourStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -138,12 +140,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _autoConfirm = MutableStateFlow(false)
     private val _accessibilityEnabled = MutableStateFlow(isAccessibilityServiceEnabled(application))
     private val _fetchingLocation = MutableStateFlow(false)
-    private val _installedMap = MutableStateFlow(loadInstalledMap())
+    private val _installedMap = MutableStateFlow<Map<RideProvider, Boolean>>(emptyMap())
     private val _batchScanState = MutableStateFlow(BatchScanState())
     private val _bannerMessage = MutableStateFlow<UiText?>(null)
     private val _ftueState = MutableStateFlow(ftueStorage.loadState())
     private var batchScanJob: Job? = null
     private var pickupSetInSession = false
+
+    init {
+        viewModelScope.launch {
+            _installedMap.value = withContext(Dispatchers.IO) { loadInstalledMap() }
+        }
+    }
 
     private val formInputs = combine(
         _pickup,
@@ -396,7 +404,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshSystemStatus() {
         val context = getApplication<Application>()
-        _installedMap.value = loadInstalledMap()
+        viewModelScope.launch {
+            _installedMap.value = withContext(Dispatchers.IO) { loadInstalledMap() }
+        }
         val accessibilityActive = isAccessibilityServiceEnabled(context) ||
             AutomationStateRepository.serviceConnected.value
         _accessibilityEnabled.value = accessibilityActive

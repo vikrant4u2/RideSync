@@ -1,0 +1,13 @@
+HSPLcom/thinkingparts/ridesync/RideSyncApp;->onCreate()V
+HSPLcom/thinkingparts/ridesync/RideSyncApp$Companion;->applyAppearanceMode(Lcom/thinkingparts/ridesync/model/AppAppearanceMode;)V
+HSPLcom/thinkingparts/ridesync/RideSyncApp$Companion;->applyLanguageTag(Ljava/lang/String;)V
+HSPLcom/thinkingparts/ridesync/location/LocationStorage;-><init>(Landroid/content/Context;)V
+HSPLcom/thinkingparts/ridesync/onboarding/FtueStorage;-><init>(Landroid/content/Context;)V
+HSPLcom/thinkingparts/ridesync/onboarding/FtueStorage;->resolveEligibilityAndPrepare()Lcom/thinkingparts/ridesync/onboarding/FtueLaunchDecision;
+HSPLcom/thinkingparts/ridesync/onboarding/FtueStorage;->loadState()Lcom/thinkingparts/ridesync/onboarding/FtueState;
+HSPLcom/thinkingparts/ridesync/ui/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/thinkingparts/ridesync/ui/MainActivity;->setupControls()V
+HSPLcom/thinkingparts/ridesync/ui/MainViewModel;-><init>(Landroid/app/Application;)V
+HSPLcom/thinkingparts/ridesync/onboarding/OnboardingActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/thinkingparts/ridesync/accessibility/RideAccessibilityService;->onServiceConnected()V
+HSPLcom/thinkingparts/ridesync/accessibility/RideAccessibilityService;->onAccessibilityEvent(Landroid/view/accessibility/AccessibilityEvent;)V

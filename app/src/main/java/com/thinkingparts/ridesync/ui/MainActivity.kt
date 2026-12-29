@@ -1005,6 +1005,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun launchSearchInput(target: SearchTarget) {
         if (RideSyncApp.hasConfiguredMapsKey()) {
+            RideSyncApp.ensurePlacesInitialized(this)
             val intent = PlaceAutocomplete.createIntent(this) { }
             placesAutocompleteLauncher.launch(intent)
         } else {
@@ -1117,6 +1118,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 if (sessionToken != null) setSessionToken(sessionToken)
             }
             .build()
+        RideSyncApp.ensurePlacesInitialized(this)
         Places.createClient(this)
             .fetchPlace(request)
             .addOnSuccessListener { response ->

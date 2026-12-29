@@ -28,13 +28,11 @@ class RideSyncApp : Application() {
         val storage = LocationStorage(this)
         applyAppearanceMode(storage.loadAppearanceMode())
         applyLanguageTag(storage.loadLanguageTag())
-        if (hasConfiguredMapsKey() && !Places.isInitialized()) {
-            Places.initializeWithNewPlacesApiEnabled(applicationContext, BuildConfig.MAPS_API_KEY)
-        }
-        LabeledPlaceShortcutManager.sync(this, storage.loadRecentLocations())
-        // AdMob initialization touches WebView statics which post back to the main Looper;
-        // defer all ad requests until onInitializationComplete fires so cold start cannot deadlock.
+        // Defer non-blockingPlaces, launcher shortcuts sync, and AdMob init off the main thread
+        // so cold startup does not block on SDK asset parsing or Binder shortcut IPC.
         appScope.launch {
+            ensurePlacesInitialized(this@RideSyncApp)
+            runCatching { LabeledPlaceShortcutManager.sync(this@RideSyncApp, storage.loadRecentLocations()) }
             try {
                 MobileAds.initialize(this@RideSyncApp) {
                     adsInitialized.value = true
@@ -48,6 +46,13 @@ class RideSyncApp : Application() {
     companion object {
         private const val PLACEHOLDER_KEY = "YOUR_GOOGLE_MAPS_AND_PLACES_API_KEY"
         private val adsInitialized = MutableStateFlow(false)
+
+        @Synchronized
+        fun ensurePlacesInitialized(context: Context) {
+            if (hasConfiguredMapsKey() && !Places.isInitialized()) {
+                Places.initializeWithNewPlacesApiEnabled(context.applicationContext, BuildConfig.MAPS_API_KEY)
+            }
+        }
 
         fun isAdsInitialized(): Boolean = adsInitialized.value
 

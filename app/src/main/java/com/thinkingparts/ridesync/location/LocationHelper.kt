@@ -27,7 +27,7 @@ import kotlin.math.sqrt
 
 class LocationHelper(private val context: Context) {
 
-    private val fusedClient = LocationServices.getFusedLocationProviderClient(context)
+    private val fusedClient by lazy { LocationServices.getFusedLocationProviderClient(context) }
 
     @SuppressLint("MissingPermission")
     suspend fun getCurrentLocationPoint(): LocationPoint? {
