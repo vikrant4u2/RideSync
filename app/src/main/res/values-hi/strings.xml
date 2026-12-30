@@ -331,4 +331,66 @@
     <string name="manual_address_invalid">पते के लिए कम से कम 3 अक्षर लिखें।</string>
     <string name="manual_coords_apply">निर्देशांक चुनें</string>
     <string name="manual_coords_title_format">निर्देशांक (%1$.4f, %2$.4f)</string>
+
+    <!-- Help, Feedback & Play Store Rating -->
+    <string name="help_feedback_section_title">सहायता और फ़ीडबैक</string>
+    <string name="help_send_feedback">फ़ीडबैक भेजें</string>
+    <string name="help_send_feedback_summary">फ़ीडबैक दें, समस्या बताएं या नया फ़ीचर सुझाएँ</string>
+    <string name="help_report_problem">समस्या की रिपोर्ट करें</string>
+    <string name="help_rate_ridesync">RideSync को रेट करें</string>
+    <string name="help_contact_support">सपोर्ट से संपर्क करें</string>
+    <string name="help_privacy_policy">प्राइवेसी पॉलिसी</string>
+    <string name="open_action">खोलें</string>
+    <string name="rate_action">रेट करें</string>
+    <string name="email_action">ईमेल</string>
+    <string name="view_action">देखें</string>
+    <string name="show_map_action">मैप दिखाएं</string>
+    <string name="collapsed_route_fallback">मैप छिपा है · देखने के लिए टैप करें</string>
+    <string name="collapsed_route_format">%1$s → %2$s</string>
+
+    <string name="feedback_title">RideSync को बेहतर बनाने में मदद करें</string>
+    <string name="feedback_subtitle">फ़ीडबैक साझा करें, समस्या रिपोर्ट करें या कोई फ़ीचर सुझाएँ।</string>
+    <string name="feedback_type_feedback">फ़ीडबैक</string>
+    <string name="feedback_type_problem">समस्या रिपोर्ट</string>
+    <string name="feedback_type_feature">फ़ीचर सुझाव</string>
+    <string name="feedback_category_hint">फ़ीडबैक श्रेणी (आवश्यक)</string>
+    <string name="feedback_description_hint">क्या हुआ या आप क्या सुझाव देना चाहते हैं (आवश्यक)</string>
+    <string name="feedback_provider_hint">राइड ऐप (वैकल्पिक)</string>
+    <string name="feedback_provider_none">कोई नहीं / सामान्य</string>
+    <string name="feedback_email_hint">जवाब के लिए ईमेल पता (वैकल्पिक)</string>
+    <string name="feedback_include_device_info">ईमेल ड्राफ़्ट में डिवाइस मॉडल और Android वर्ज़न शामिल करें</string>
+    <string name="feedback_diagnostics_preview_title">ड्राफ़्ट में शामिल गैर-संवेदनशील जानकारी</string>
+    <string name="feedback_submit_cta">ईमेल ड्राफ़्ट खोलें</string>
+
+    <string name="feedback_err_category">कृपया फ़ीडबैक श्रेणी चुनें।</string>
+    <string name="feedback_err_description">कृपया कम से कम 10 अक्षरों में अपनी बात लिखें।</string>
+    <string name="feedback_err_email">कृपया सही ईमेल पता लिखें या इसे खाली छोड़ दें।</string>
+
+    <string name="feedback_email_opened">अपने ईमेल ऐप से फ़ीडबैक की समीक्षा करें और भेजें।</string>
+    <string name="feedback_email_chooser_title">ईमेल से फ़ीडबैक भेजें</string>
+    <string name="email_app_unavailable">कोई ईमेल ऐप उपलब्ध नहीं है। आप अपना फ़ीडबैक कॉपी कर सकते हैं या सीधे सपोर्ट से संपर्क कर सकते हैं।</string>
+    <string name="support_email_address">support@thinkingparts.com</string>
+    <string name="copy_feedback_text">फ़ीडबैक कॉपी करें</string>
+    <string name="copy_support_email">ईमेल कॉपी करें</string>
+    <string name="copied_feedback_toast">फ़ीडबैक टेक्स्ट कॉपी हो गया</string>
+    <string name="copied_email_toast">सपोर्ट ईमेल कॉपी हो गया</string>
+    <string name="play_listing_unavailable">Google Play लिस्टिंग अभी उपलब्ध नहीं है।</string>
+
+    <string name="feedback_cat_fare_accuracy">किराए की सटीकता</string>
+    <string name="feedback_cat_slow_comparison">धीमी किराया तुलना</string>
+    <string name="feedback_cat_provider_integration">राइड ऐप इंटीग्रेशन</string>
+    <string name="feedback_cat_location_map">लोकेशन या मैप समस्या</string>
+    <string name="feedback_cat_accessibility">एक्सेसिबिलिटी ऑटोमेशन</string>
+    <string name="feedback_cat_crash">ऐप क्रैश</string>
+    <string name="feedback_cat_ui">यूज़र इंटरफ़ेस</string>
+    <string name="feedback_cat_language">भाषा या अनुवाद</string>
+    <string name="feedback_cat_feature">फ़ीचर सुझाव</string>
+    <string name="feedback_cat_advertising">विज्ञापन</string>
+    <string name="feedback_cat_other">अन्य</string>
+
+    <string name="privacy_dialog_title">RideSync प्राइवेसी पॉलिसी</string>
+    <string name="privacy_dialog_summary">• लोकेशन अनुमति का उपयोग केवल पिकअप पहचानने, मैप दिखाने और पता खोजने के लिए होता है।\n• एक्सेसिबिलिटी ऑटोमेशन केवल आपके फ़ोन पर चलता है और पासवर्ड, संदेश या पेमेंट डेटा कभी नहीं पढ़ता।\n• सेव की गई जगहें आपके फ़ोन में ही रहती हैं।\n• वैकल्पिक ईमेल फ़ीडबैक में पता, लोकेशन निर्देशांक या कच्चे लॉग अपने आप शामिल नहीं होते।</string>
+    <string name="privacy_open_full">पूरी पॉलिसी खोलें</string>
+    <string name="scan_failed_banner_text">%1$s के लिए किराया स्कैन पूरा नहीं हो सका।</string>
+    <string name="scan_failed_generic_text">लाइव किराया तुलना में कोई समस्या आई।</string>
 </resources>

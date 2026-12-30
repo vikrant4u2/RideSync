@@ -45,8 +45,8 @@ android {
         applicationId = "com.thinkingparts.ridesync"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.4.1"
+        versionCode = 11
+        versionName = "1.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "hi")
@@ -125,6 +125,9 @@ dependencies {
 
     // Google Mobile Ads (AdMob / AdSense for mobile apps)
     implementation("com.google.android.gms:play-services-ads:23.6.0")
+
+    // Google Play In-App Review
+    implementation("com.google.android.play:review-ktx:2.0.2")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -27,3 +27,6 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Google Play Review KTX compile-time nullness annotation missing at runtime
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite

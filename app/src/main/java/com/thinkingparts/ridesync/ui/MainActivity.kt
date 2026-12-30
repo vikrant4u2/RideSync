@@ -1,6 +1,11 @@
 package com.thinkingparts.ridesync.ui
 
 import android.Manifest
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -12,7 +17,10 @@ import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextUtils
@@ -20,8 +28,12 @@ import android.text.TextWatcher
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -82,6 +94,7 @@ import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
 import com.thinkingparts.ridesync.databinding.DialogAppearanceBinding
+import com.thinkingparts.ridesync.databinding.DialogFeedbackBinding
 import com.thinkingparts.ridesync.databinding.DialogLocationQuickSearchBinding
 import com.thinkingparts.ridesync.databinding.DialogSavedLocationsBinding
 import com.thinkingparts.ridesync.databinding.DialogScanAppsBinding
@@ -89,6 +102,15 @@ import com.thinkingparts.ridesync.databinding.ItemAppearanceOptionBinding
 import com.thinkingparts.ridesync.databinding.ItemProviderCardBinding
 import com.thinkingparts.ridesync.databinding.ItemSavedLocationBinding
 import com.thinkingparts.ridesync.databinding.ItemScanAppOptionBinding
+import com.thinkingparts.ridesync.feedback.FeedbackCategory
+import com.thinkingparts.ridesync.feedback.FeedbackDiagnostics
+import com.thinkingparts.ridesync.feedback.FeedbackEmailBuilder
+import com.thinkingparts.ridesync.feedback.FeedbackEntryMode
+import com.thinkingparts.ridesync.feedback.FeedbackFormValidator
+import com.thinkingparts.ridesync.feedback.FeedbackValidationResult
+import com.thinkingparts.ridesync.feedback.PlayReviewHelper
+import com.thinkingparts.ridesync.feedback.ReviewSuppressionContext
+import com.thinkingparts.ridesync.feedback.ReviewTriggerDecision
 import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationPointCodec
@@ -159,6 +181,16 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private var mapLoadTimeoutJob: Job? = null
     private var networkCallbackRegistered = false
     private var lastAppliedMapAvailable: Boolean? = null
+    private var isInterstitialShowing = false
+    private var isPermissionPromptActive = false
+    private var isStartupSettled = false
+    private var hasEvaluatedReviewInCurrentCycle = false
+    private var wasAutomationOrScanBusy = false
+    private var statusBarTopInsetPx: Int = 0
+    private var isMapCollapsedForScroll = false
+    private var mapCollapseAnimator: ValueAnimator? = null
+    private var lastMapCollapseTransitionMs: Long = 0L
+    private var scrollTouchStartY: Float = 0f
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -204,6 +236,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
+        isPermissionPromptActive = false
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         refreshFtueFromViewModel()
@@ -220,6 +253,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private val locationSettingsLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
+        isPermissionPromptActive = false
         val action = pendingLocationAction
         pendingLocationAction = LocationAction.NONE
         if (result.resultCode == RESULT_OK) {
@@ -245,9 +279,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.tvAppVersion.text = getString(R.string.app_version_format, BuildConfig.VERSION_NAME)
 
         setupControls()
+        setupMapScrollCollapse()
         loadAdsAfterSdkInit()
         observeUiState()
         handleDropoffShortcutIntent(intent)
+        binding.root.postDelayed({ isStartupSettled = true }, 2_500L)
 
         if (savedInstanceState == null) {
             val ftueStorage = FtueStorage(this)
@@ -327,6 +363,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onDestroy() {
         mapLoadTimeoutJob?.cancel()
+        mapCollapseAnimator?.cancel()
+        mapCollapseAnimator = null
         bannerAdView?.destroy()
         bannerAdView = null
         scanAllInterstitialAd?.fullScreenContentCallback = null
@@ -454,6 +492,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.rowReplayTutorial.setOnClickListener { showReplayTutorialDialog() }
         binding.btnReplayTutorial.setOnClickListener { showReplayTutorialDialog() }
 
+        binding.rowSendFeedback.setOnClickListener { openFeedbackSheet(FeedbackEntryMode.SEND_FEEDBACK) }
+        binding.btnSendFeedback.setOnClickListener { openFeedbackSheet(FeedbackEntryMode.SEND_FEEDBACK) }
+        binding.rowRateRideSync.setOnClickListener { openPlayStoreForRating() }
+        binding.btnRateRideSync.setOnClickListener { openPlayStoreForRating() }
+        binding.rowContactSupport.setOnClickListener { openSupportEmailComposer() }
+        binding.btnContactSupport.setOnClickListener { openSupportEmailComposer() }
+        binding.rowPrivacyPolicy.setOnClickListener { showPrivacyPolicyDialog() }
+        binding.btnPrivacyPolicy.setOnClickListener { showPrivacyPolicyDialog() }
+
         binding.btnScanAll.setOnClickListener {
             if (viewModel.uiState.value.batchScanState.isScanning) {
                 viewModel.stopAutomation()
@@ -528,6 +575,13 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         } else {
             binding.tvDistanceSummary.visibility = View.GONE
         }
+        binding.tvCollapsedRoute.text = when {
+            state.pickup != null && state.dropoff != null ->
+                getString(R.string.collapsed_route_format, state.pickup.displayTitle(), state.dropoff.displayTitle())
+            state.pickup != null -> state.pickup.displayTitle()
+            state.dropoff != null -> state.dropoff.displayTitle()
+            else -> getString(R.string.collapsed_route_fallback)
+        }
 
         applyMapAvailabilityUi(state)
         renderMapsFallbackBanner(state)
@@ -588,6 +642,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnStopAutomation.visibility =
             if (state.automationState.isRunning) View.VISIBLE else View.GONE
         binding.tvAutomationStatus.text = localizedStatus
+        binding.tvAutomationStatus.visibility =
+            if (localizedStatus.isNotBlank()) View.VISIBLE else View.GONE
+
+        renderScanFailureBanner(state)
 
         val hasAnyInstalled = state.hasAnyInstalledProvider
         val totalProviders = RideProvider.entries.size
@@ -642,6 +700,17 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                     maybeStartContextualTour(forceReplay = false)
                 }
             }
+        }
+
+        val isBusyNow = state.batchScanState.isScanning || state.automationState.isRunning
+        if (isBusyNow) {
+            wasAutomationOrScanBusy = true
+            hasEvaluatedReviewInCurrentCycle = false
+        } else if ((wasAutomationOrScanBusy && state.bestQuoteSummary?.liveFareText != null) ||
+            viewModel.hasDeferredReviewOpportunity()
+        ) {
+            wasAutomationOrScanBusy = false
+            maybeTriggerSmartReviewIfReady(state)
         }
     }
 
@@ -1805,6 +1874,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun ensureLocationEnabled(action: LocationAction) {
         if (!hasLocationPermission()) {
             pendingLocationAction = action
+            isPermissionPromptActive = true
             locationPermissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -1834,10 +1904,12 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 if (exception is ResolvableApiException) {
                     try {
                         pendingLocationAction = action
+                        isPermissionPromptActive = true
                         locationSettingsLauncher.launch(
                             IntentSenderRequest.Builder(exception.resolution).build()
                         )
                     } catch (_: Exception) {
+                        isPermissionPromptActive = false
                         pendingLocationAction = LocationAction.NONE
                         if (!isDeviceLocationEnabled()) {
                             viewModel.reportBannerType(MapsUiBannerType.GPS_DISABLED)
@@ -1953,8 +2025,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            statusBarTopInsetPx = bars.top
             navBarBottomInsetPx = bars.bottom
             binding.topMapOverlay.updatePadding(top = baseTopPad + bars.top)
+            binding.layoutCollapsedMapInner.updatePadding(top = bars.top + dp(6))
             binding.spotlightTourOverlay.setSafeInsets(bars.top, bars.bottom)
             updateBottomBarInsets()
             windowInsets
@@ -1979,6 +2053,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun setExpandedMapMode(expanded: Boolean) {
+        if (expanded) {
+            setMapCollapsedForScroll(collapsed = false, animate = false)
+        }
         binding.scrollControls.visibility = if (expanded) View.GONE else View.VISIBLE
         val rootLayout = binding.root as? ConstraintLayout ?: return
         ConstraintSet().apply {
@@ -2206,9 +2283,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             return
         }
         scanAllInterstitialAd = null
+        isInterstitialShowing = true
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
                 ad.fullScreenContentCallback = null
+                isInterstitialShowing = false
                 if (!isFinishing && !isDestroyed) {
                     loadScanAllInterstitialAd()
                     viewModel.scanAllApps()
@@ -2217,6 +2296,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                 ad.fullScreenContentCallback = null
+                isInterstitialShowing = false
                 Log.w("RideSyncAds", "Interstitial show failed (${adError.code}): ${adError.message}")
                 if (!isFinishing && !isDestroyed) {
                     loadScanAllInterstitialAd()
@@ -2325,6 +2405,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
         ftueTourSteps = steps
         ftueTourIndex = 0
+        setMapCollapsedForScroll(collapsed = false, animate = false)
         viewModel.startProductTour()
         showCurrentTourStep()
     }
@@ -2476,6 +2557,9 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         if (lastAppliedMapAvailable == available) return
         lastAppliedMapAvailable = available
 
+        if (!available) {
+            setMapCollapsedForScroll(collapsed = false, animate = false)
+        }
         binding.mapFragment.visibility = if (available) View.VISIBLE else View.GONE
         if (!isPinAdjustMode) {
             val rootLayout = binding.root as? ConstraintLayout ?: return
@@ -2509,6 +2593,19 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnFallbackManual.visibility = if (banner.showEnterManually) View.VISIBLE else View.GONE
         binding.btnFallbackSaved.visibility = if (banner.showUseSaved) View.VISIBLE else View.GONE
         binding.btnFallbackEnableLocation.visibility = if (banner.showEnableLocation) View.VISIBLE else View.GONE
+        val showReport = banner.type != MapsUiBannerType.DISTANCE_UNAVAILABLE
+        binding.btnFallbackReportProblem.visibility = if (showReport) View.VISIBLE else View.GONE
+        binding.btnFallbackReportProblem.setOnClickListener {
+            val cat = when (banner.type) {
+                MapsUiBannerType.PARTIAL_RESULTS -> FeedbackCategory.PROVIDER_INTEGRATION
+                else -> FeedbackCategory.LOCATION_OR_MAP
+            }
+            openFeedbackSheet(
+                mode = FeedbackEntryMode.REPORT_PROBLEM,
+                preselectedCategory = cat,
+                explicitErrorCategory = banner.type.name
+            )
+        }
 
         binding.btnFallbackRetry.setOnClickListener {
             viewModel.onConnectivityChanged(isCurrentlyOnline())
@@ -2600,7 +2697,462 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
+    private fun renderScanFailureBanner(state: MainUiState) {
+        val failed = state.automationState.phase == AutomationPhase.FAILED &&
+            !state.batchScanState.isScanning &&
+            !state.automationState.isRunning
+        if (!failed) {
+            binding.cardScanFailureReport.visibility = View.GONE
+            return
+        }
+        binding.cardScanFailureReport.visibility = View.VISIBLE
+        val failedProvider = state.automationState.activeProvider
+        binding.tvScanFailureSummary.text = if (failedProvider != null) {
+            getString(R.string.scan_failed_banner_text, failedProvider.displayName)
+        } else {
+            getString(R.string.scan_failed_generic_text)
+        }
+        binding.btnReportScanFailure.setOnClickListener {
+            val category = if (state.isAccessibilityEnabled) {
+                FeedbackCategory.PROVIDER_INTEGRATION
+            } else {
+                FeedbackCategory.ACCESSIBILITY_AUTOMATION
+            }
+            openFeedbackSheet(
+                mode = FeedbackEntryMode.REPORT_PROBLEM,
+                preselectedCategory = category,
+                preselectedProvider = failedProvider,
+                explicitErrorCategory = state.lastScanReportMetadata?.errorCategory ?: "AUTOMATION_FAILED"
+            )
+        }
+    }
+
+    private fun maybeTriggerSmartReviewIfReady(state: MainUiState) {
+        if (hasEvaluatedReviewInCurrentCycle || isFinishing || isDestroyed) return
+        val suppressionContext = ReviewSuppressionContext(
+            isFtueActive = !state.ftueState.onboardingDismissed ||
+                state.ftueState.productTourStatus == FtueTourStatus.IN_PROGRESS ||
+                isOnboardingActive,
+            isScanningActive = state.batchScanState.isScanning,
+            isAccessibilityAutomationRunning = state.automationState.isRunning,
+            isBookingHandoffActive = false,
+            isPermissionRequestActive = isPermissionPromptActive,
+            isErrorRecoveryActive = state.mapsBanner != null || state.automationState.phase == AutomationPhase.FAILED,
+            isInterstitialAdShowing = isInterstitialShowing,
+            isMapInteracting = isPinAdjustMode,
+            isAppStartupInProgress = !isStartupSettled
+        )
+        when (viewModel.evaluateReviewEligibility(suppressionContext)) {
+            ReviewTriggerDecision.TRIGGER_NOW -> {
+                hasEvaluatedReviewInCurrentCycle = true
+                lifecycleScope.launch {
+                    PlayReviewHelper.launchNativeInAppReview(this@MainActivity) {
+                        viewModel.recordReviewAttemptStarted()
+                    }
+                }
+            }
+            ReviewTriggerDecision.DEFER -> Unit
+            ReviewTriggerDecision.NOT_ELIGIBLE -> {
+                hasEvaluatedReviewInCurrentCycle = true
+            }
+        }
+    }
+
+    private fun openPlayStoreForRating() {
+        if (!PlayReviewHelper.openPlayStoreListing(this)) {
+            Toast.makeText(this, getString(R.string.play_listing_unavailable), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openSupportEmailComposer() {
+        val mailto = FeedbackEmailBuilder.buildMailtoUriString(
+            subject = FeedbackEmailBuilder.buildSupportSubject(),
+            body = ""
+        )
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse(mailto))
+        val launched = try {
+            if (intent.resolveActivity(packageManager) != null) {
+                startActivity(Intent.createChooser(intent, getString(R.string.feedback_email_chooser_title)))
+                true
+            } else {
+                false
+            }
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+        if (launched) {
+            Toast.makeText(this, getString(R.string.feedback_email_opened), Toast.LENGTH_LONG).show()
+        } else {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.help_contact_support)
+                .setMessage("${getString(R.string.email_app_unavailable)}\n\n${FeedbackEmailBuilder.SUPPORT_EMAIL}")
+                .setPositiveButton(R.string.copy_support_email) { _, _ ->
+                    copyToClipboard("support_email", FeedbackEmailBuilder.SUPPORT_EMAIL, R.string.copied_email_toast)
+                }
+                .setNegativeButton(R.string.close, null)
+                .show()
+        }
+    }
+
+    private fun showPrivacyPolicyDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.privacy_dialog_title)
+            .setMessage(R.string.privacy_dialog_summary)
+            .setPositiveButton(R.string.privacy_open_full) { _, _ ->
+                val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(PlayReviewHelper.PRIVACY_POLICY_URL))
+                try {
+                    if (browserIntent.resolveActivity(packageManager) != null) {
+                        startActivity(browserIntent)
+                    } else {
+                        Toast.makeText(this, PlayReviewHelper.PRIVACY_POLICY_URL, Toast.LENGTH_LONG).show()
+                    }
+                } catch (_: Throwable) {
+                    Toast.makeText(this, PlayReviewHelper.PRIVACY_POLICY_URL, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun openFeedbackSheet(
+        mode: FeedbackEntryMode = FeedbackEntryMode.SEND_FEEDBACK,
+        preselectedCategory: FeedbackCategory? = null,
+        preselectedProvider: RideProvider? = null,
+        explicitErrorCategory: String? = null
+    ) {
+        val sheet = BottomSheetDialog(this)
+        val fb = DialogFeedbackBinding.inflate(layoutInflater)
+        fb.tvFeedbackTitle.text = getString(R.string.feedback_title)
+
+        val categories = FeedbackCategory.entries
+        val categoryLabels = categories.map { getString(it.labelResId) }
+        fb.actvFeedbackCategory.setAdapter(
+            ArrayAdapter(this, android.R.layout.simple_list_item_1, categoryLabels)
+        )
+        var selectedCategory: FeedbackCategory? = preselectedCategory ?: when (mode) {
+            FeedbackEntryMode.SUGGEST_FEATURE -> FeedbackCategory.FEATURE_SUGGESTION
+            FeedbackEntryMode.REPORT_PROBLEM, FeedbackEntryMode.SEND_FEEDBACK -> null
+        }
+
+        fun applyCategorySelection(category: FeedbackCategory?) {
+            selectedCategory = category
+            if (category != null) {
+                fb.actvFeedbackCategory.setText(getString(category.labelResId), false)
+                fb.tilFeedbackCategory.error = null
+            } else {
+                fb.actvFeedbackCategory.setText("", false)
+            }
+        }
+
+        applyCategorySelection(selectedCategory)
+        fb.actvFeedbackCategory.setOnItemClickListener { _, _, position, _ ->
+            selectedCategory = categories.getOrNull(position)
+            fb.tilFeedbackCategory.error = null
+            when (selectedCategory) {
+                FeedbackCategory.FEATURE_SUGGESTION -> fb.chipTypeFeature.isChecked = true
+                FeedbackCategory.APP_CRASH,
+                FeedbackCategory.ACCESSIBILITY_AUTOMATION,
+                FeedbackCategory.LOCATION_OR_MAP,
+                FeedbackCategory.PROVIDER_INTEGRATION,
+                FeedbackCategory.SLOW_COMPARISON,
+                FeedbackCategory.FARE_ACCURACY -> fb.chipTypeProblem.isChecked = true
+                else -> Unit
+            }
+        }
+
+        when (mode) {
+            FeedbackEntryMode.REPORT_PROBLEM -> fb.chipTypeProblem.isChecked = true
+            FeedbackEntryMode.SUGGEST_FEATURE -> fb.chipTypeFeature.isChecked = true
+            FeedbackEntryMode.SEND_FEEDBACK -> fb.chipTypeFeedback.isChecked = true
+        }
+        fb.chipGroupFeedbackType.setOnCheckedStateChangeListener { _, checkedIds ->
+            when (checkedIds.firstOrNull()) {
+                R.id.chipTypeFeature -> {
+                    applyCategorySelection(FeedbackCategory.FEATURE_SUGGESTION)
+                }
+                R.id.chipTypeProblem -> {
+                    if (selectedCategory == FeedbackCategory.FEATURE_SUGGESTION || selectedCategory == null) {
+                        applyCategorySelection(preselectedCategory)
+                    }
+                }
+                R.id.chipTypeFeedback -> {
+                    if (selectedCategory == FeedbackCategory.FEATURE_SUGGESTION && preselectedCategory == null) {
+                        applyCategorySelection(null)
+                    }
+                }
+            }
+        }
+
+        val providers = listOf<RideProvider?>(null) + RideProvider.entries
+        val providerLabels = providers.map { it?.displayName ?: getString(R.string.feedback_provider_none) }
+        fb.actvFeedbackProvider.setAdapter(
+            ArrayAdapter(this, android.R.layout.simple_list_item_1, providerLabels)
+        )
+        var selectedProvider: RideProvider? = preselectedProvider ?: viewModel.uiState.value.lastScanReportMetadata
+            ?.providerName?.let { name -> RideProvider.entries.firstOrNull { it.displayName == name } }
+        val initialProviderLabel = selectedProvider?.displayName ?: getString(R.string.feedback_provider_none)
+        fb.actvFeedbackProvider.setText(initialProviderLabel, false)
+        fb.actvFeedbackProvider.setOnItemClickListener { _, _, position, _ ->
+            selectedProvider = providers.getOrNull(position)
+        }
+
+        val scanMeta = viewModel.uiState.value.lastScanReportMetadata
+        val diagnostics = FeedbackDiagnostics(
+            providerName = selectedProvider?.displayName ?: scanMeta?.providerName,
+            errorCategory = explicitErrorCategory ?: scanMeta?.errorCategory,
+            appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            androidVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            deviceManufacturerAndModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+            languageTag = viewModel.uiState.value.languageTag,
+            scanDurationMillis = scanMeta?.scanDurationMillis,
+            attemptedProviders = scanMeta?.attemptedProviders,
+            successfulProviders = scanMeta?.successfulProviders
+        )
+
+        fun refreshDiagnosticsPreview() {
+            val includeDevice = fb.switchIncludeDeviceInfo.isChecked
+            val preview = buildString {
+                append("App: ${diagnostics.appVersion} · Lang: ${diagnostics.languageTag}")
+                diagnostics.errorCategory?.let { append("\nIssue: $it") }
+                diagnostics.scanDurationMillis?.let { append(" · Scan: ${it}ms") }
+                if (diagnostics.attemptedProviders != null) {
+                    append(" · Providers: ${diagnostics.successfulProviders ?: 0}/${diagnostics.attemptedProviders}")
+                }
+                if (includeDevice) {
+                    append("\nDevice: ${diagnostics.deviceManufacturerAndModel} (${diagnostics.androidVersion})")
+                }
+            }
+            fb.tvDiagnosticsPreview.text = preview
+        }
+
+        refreshDiagnosticsPreview()
+        fb.switchIncludeDeviceInfo.setOnCheckedChangeListener { _, _ -> refreshDiagnosticsPreview() }
+
+        fb.btnCancelFeedback.setOnClickListener { sheet.dismiss() }
+        fb.btnSubmitFeedback.setOnClickListener {
+            val description = fb.etFeedbackDescription.text?.toString().orEmpty()
+            val email = fb.etFeedbackEmail.text?.toString()?.trim().orEmpty()
+            when (val validation = FeedbackFormValidator.validate(selectedCategory, description, email)) {
+                is FeedbackValidationResult.Invalid -> {
+                    fb.tilFeedbackCategory.error =
+                        if (validation.missingCategory) getString(R.string.feedback_err_category) else null
+                    fb.tilFeedbackDescription.error =
+                        if (validation.invalidDescription) getString(R.string.feedback_err_description) else null
+                    fb.tilFeedbackEmail.error =
+                        if (validation.invalidEmail) getString(R.string.feedback_err_email) else null
+                    return@setOnClickListener
+                }
+                FeedbackValidationResult.Valid -> {
+                    fb.tilFeedbackCategory.error = null
+                    fb.tilFeedbackDescription.error = null
+                    fb.tilFeedbackEmail.error = null
+                }
+            }
+
+            val cat = selectedCategory ?: return@setOnClickListener
+            val catLabel = getString(cat.labelResId)
+            val subject = FeedbackEmailBuilder.buildSubject(catLabel)
+            val body = FeedbackEmailBuilder.buildBody(
+                categoryLabel = catLabel,
+                description = description,
+                selectedProviderName = selectedProvider?.displayName,
+                contactEmail = email.takeIf { it.isNotEmpty() },
+                diagnostics = diagnostics,
+                includeDeviceDiagnostics = fb.switchIncludeDeviceInfo.isChecked
+            )
+            val mailto = FeedbackEmailBuilder.buildMailtoUriString(
+                subject = subject,
+                body = body
+            )
+            val mailIntent = Intent(Intent.ACTION_SENDTO, Uri.parse(mailto))
+            val opened = try {
+                if (mailIntent.resolveActivity(packageManager) != null) {
+                    startActivity(Intent.createChooser(mailIntent, getString(R.string.feedback_email_chooser_title)))
+                    true
+                } else {
+                    false
+                }
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+
+            if (opened) {
+                Toast.makeText(this, getString(R.string.feedback_email_opened), Toast.LENGTH_LONG).show()
+                sheet.dismiss()
+            } else {
+                fb.cardEmailFallback.visibility = View.VISIBLE
+                fb.btnCopyFeedbackDraft.setOnClickListener {
+                    copyToClipboard("feedback_draft", "$subject\n\n$body", R.string.copied_feedback_toast)
+                }
+                fb.btnCopySupportEmail.setOnClickListener {
+                    copyToClipboard("support_email", FeedbackEmailBuilder.SUPPORT_EMAIL, R.string.copied_email_toast)
+                }
+            }
+        }
+
+        sheet.setContentView(fb.root)
+        sheet.show()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupMapScrollCollapse() {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+
+        val restoreMap = View.OnClickListener {
+            setMapCollapsedForScroll(collapsed = false, animate = true)
+        }
+        binding.btnShowMap.setOnClickListener(restoreMap)
+        binding.cardCollapsedMapBar.setOnClickListener(restoreMap)
+
+        binding.scrollControls.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    scrollTouchStartY = event.y
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (canToggleMapScrollCollapse()) {
+                        val fingerDeltaY = event.y - scrollTouchStartY
+                        val sinceLastTransition = SystemClock.elapsedRealtime() - lastMapCollapseTransitionMs
+                        if (fingerDeltaY < -touchSlop && !isMapCollapsedForScroll) {
+                            setMapCollapsedForScroll(collapsed = true, animate = true)
+                            scrollTouchStartY = event.y
+                        } else if (
+                            fingerDeltaY > touchSlop * 1.5f &&
+                            isMapCollapsedForScroll &&
+                            binding.scrollControls.scrollY == 0 &&
+                            sinceLastTransition > MAP_COLLAPSE_GRACE_MS
+                        ) {
+                            setMapCollapsedForScroll(collapsed = false, animate = true)
+                            scrollTouchStartY = event.y
+                        }
+                    }
+                }
+            }
+            false
+        }
+
+        binding.scrollControls.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            if (!canToggleMapScrollCollapse() || mapCollapseAnimator?.isRunning == true) return@setOnScrollChangeListener
+            val dy = scrollY - oldScrollY
+            val sinceLastTransition = SystemClock.elapsedRealtime() - lastMapCollapseTransitionMs
+            if (dy > dp(2) && scrollY > dp(4) && !isMapCollapsedForScroll) {
+                setMapCollapsedForScroll(collapsed = true, animate = true)
+            } else if (
+                dy < -dp(2) &&
+                scrollY == 0 &&
+                isMapCollapsedForScroll &&
+                sinceLastTransition > MAP_COLLAPSE_GRACE_MS
+            ) {
+                setMapCollapsedForScroll(collapsed = false, animate = true)
+            }
+        }
+    }
+
+    private fun canToggleMapScrollCollapse(): Boolean =
+        viewModel.uiState.value.isMapAvailable &&
+            !isPinAdjustMode &&
+            binding.spotlightTourOverlay.visibility != View.VISIBLE
+
+    private fun setMapCollapsedForScroll(collapsed: Boolean, animate: Boolean) {
+        if (isMapCollapsedForScroll == collapsed && mapCollapseAnimator?.isRunning != true) {
+            return
+        }
+        val rootHeight = binding.root.height
+        if (binding.cardCollapsedMapBar.height == 0 && binding.root.width > 0) {
+            binding.cardCollapsedMapBar.measure(
+                View.MeasureSpec.makeMeasureSpec(binding.root.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+        }
+        val barHeight = when {
+            binding.cardCollapsedMapBar.height > 0 -> binding.cardCollapsedMapBar.height
+            binding.cardCollapsedMapBar.measuredHeight > 0 -> binding.cardCollapsedMapBar.measuredHeight
+            else -> statusBarTopInsetPx + dp(52)
+        }
+        val collapsedPercent = if (rootHeight > 0) {
+            (barHeight.toFloat() / rootHeight.toFloat()).coerceIn(0.06f, 0.18f)
+        } else {
+            COLLAPSED_MAP_SPLIT_PERCENT
+        }
+        val targetPercent = if (collapsed) collapsedPercent else DEFAULT_MAP_SPLIT_PERCENT
+        val currentPercent = (binding.guidelineMapSplit.layoutParams as? ConstraintLayout.LayoutParams)
+            ?.guidePercent
+            ?: DEFAULT_MAP_SPLIT_PERCENT
+
+        mapCollapseAnimator?.cancel()
+        isMapCollapsedForScroll = collapsed
+        lastMapCollapseTransitionMs = SystemClock.elapsedRealtime()
+
+        fun applyVisualFraction(guidelinePercent: Float) {
+            binding.guidelineMapSplit.setGuidelinePercent(guidelinePercent)
+            val span = (DEFAULT_MAP_SPLIT_PERCENT - collapsedPercent).coerceAtLeast(0.01f)
+            val hiddenFraction = ((DEFAULT_MAP_SPLIT_PERCENT - guidelinePercent) / span).coerceIn(0f, 1f)
+            binding.mapContainer.alpha = 1f - hiddenFraction
+            binding.mapContainer.translationY = -dp(18) * hiddenFraction
+            binding.cardCollapsedMapBar.alpha = hiddenFraction
+        }
+
+        fun finalizeState() {
+            lastMapCollapseTransitionMs = SystemClock.elapsedRealtime()
+            binding.guidelineMapSplit.setGuidelinePercent(targetPercent)
+            if (collapsed) {
+                binding.mapContainer.visibility = View.GONE
+                binding.mapContainer.alpha = 0f
+                binding.mapContainer.translationY = 0f
+                binding.cardCollapsedMapBar.visibility = View.VISIBLE
+                binding.cardCollapsedMapBar.alpha = 1f
+            } else {
+                binding.cardCollapsedMapBar.visibility = View.GONE
+                binding.cardCollapsedMapBar.alpha = 0f
+                binding.mapContainer.visibility = View.VISIBLE
+                binding.mapContainer.alpha = 1f
+                binding.mapContainer.translationY = 0f
+                binding.mapContainer.post { updateMapViewportPadding() }
+            }
+        }
+
+        if (!animate || kotlin.math.abs(currentPercent - targetPercent) < 0.005f) {
+            finalizeState()
+            return
+        }
+
+        binding.mapContainer.visibility = View.VISIBLE
+        binding.cardCollapsedMapBar.visibility = View.VISIBLE
+        mapCollapseAnimator = ValueAnimator.ofFloat(currentPercent, targetPercent).apply {
+            duration = MAP_COLLAPSE_ANIMATION_MS
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener { animator ->
+                if (!isFinishing && !isDestroyed) {
+                    applyVisualFraction(animator.animatedValue as Float)
+                }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var wasCancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    wasCancelled = true
+                }
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    mapCollapseAnimator = null
+                    if (!wasCancelled && !isFinishing && !isDestroyed) {
+                        finalizeState()
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    private fun copyToClipboard(label: String, text: String, toastResId: Int) {
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(this, getString(toastResId), Toast.LENGTH_SHORT).show()
+    }
+
     companion object {
         private const val MAP_LOAD_TIMEOUT_MS = 8_000L
+        private const val DEFAULT_MAP_SPLIT_PERCENT = 0.36f
+        private const val COLLAPSED_MAP_SPLIT_PERCENT = 0.09f
+        private const val MAP_COLLAPSE_ANIMATION_MS = 220L
+        private const val MAP_COLLAPSE_GRACE_MS = 380L
     }
 }

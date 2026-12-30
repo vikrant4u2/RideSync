@@ -331,4 +331,66 @@
     <string name="manual_address_invalid">Please enter at least 3 characters for the address.</string>
     <string name="manual_coords_apply">Use Coordinates</string>
     <string name="manual_coords_title_format">Coordinates (%1$.4f, %2$.4f)</string>
+
+    <!-- Help, Feedback & Play Store Rating -->
+    <string name="help_feedback_section_title">HELP &amp; FEEDBACK</string>
+    <string name="help_send_feedback">Send Feedback</string>
+    <string name="help_send_feedback_summary">Share feedback, report a problem or suggest a feature</string>
+    <string name="help_report_problem">Report a Problem</string>
+    <string name="help_rate_ridesync">Rate RideSync</string>
+    <string name="help_contact_support">Contact Support</string>
+    <string name="help_privacy_policy">Privacy Policy</string>
+    <string name="open_action">Open</string>
+    <string name="rate_action">Rate</string>
+    <string name="email_action">Email</string>
+    <string name="view_action">View</string>
+    <string name="show_map_action">Show Map</string>
+    <string name="collapsed_route_fallback">Map hidden · tap to show</string>
+    <string name="collapsed_route_format">%1$s → %2$s</string>
+
+    <string name="feedback_title">Help us improve RideSync</string>
+    <string name="feedback_subtitle">Share feedback, report a problem, or suggest a feature.</string>
+    <string name="feedback_type_feedback">Feedback</string>
+    <string name="feedback_type_problem">Report Problem</string>
+    <string name="feedback_type_feature">Suggest Feature</string>
+    <string name="feedback_category_hint">Feedback category (required)</string>
+    <string name="feedback_description_hint">Describe what happened or what you suggest (required)</string>
+    <string name="feedback_provider_hint">Ride provider (optional)</string>
+    <string name="feedback_provider_none">None / General</string>
+    <string name="feedback_email_hint">Contact email for reply (optional)</string>
+    <string name="feedback_include_device_info">Include device model &amp; Android version in email draft</string>
+    <string name="feedback_diagnostics_preview_title">NON-SENSITIVE INFO INCLUDED IN DRAFT</string>
+    <string name="feedback_submit_cta">Open Email Draft</string>
+
+    <string name="feedback_err_category">Please choose a feedback category.</string>
+    <string name="feedback_err_description">Please enter at least 10 characters describing your feedback.</string>
+    <string name="feedback_err_email">Please enter a valid email address or leave this field blank.</string>
+
+    <string name="feedback_email_opened">Review and send your feedback using your email app.</string>
+    <string name="feedback_email_chooser_title">Send feedback via email</string>
+    <string name="email_app_unavailable">No email app is available. You can copy your feedback or contact support directly.</string>
+    <string name="support_email_address">support@thinkingparts.com</string>
+    <string name="copy_feedback_text">Copy Feedback</string>
+    <string name="copy_support_email">Copy Email</string>
+    <string name="copied_feedback_toast">Feedback text copied to clipboard</string>
+    <string name="copied_email_toast">Support email copied to clipboard</string>
+    <string name="play_listing_unavailable">The Google Play listing is currently unavailable.</string>
+
+    <string name="feedback_cat_fare_accuracy">Fare accuracy</string>
+    <string name="feedback_cat_slow_comparison">Slow fare comparison</string>
+    <string name="feedback_cat_provider_integration">Ride provider integration</string>
+    <string name="feedback_cat_location_map">Location or map issue</string>
+    <string name="feedback_cat_accessibility">Accessibility automation</string>
+    <string name="feedback_cat_crash">Application crash</string>
+    <string name="feedback_cat_ui">User interface</string>
+    <string name="feedback_cat_language">Language or translation</string>
+    <string name="feedback_cat_feature">Feature suggestion</string>
+    <string name="feedback_cat_advertising">Advertising</string>
+    <string name="feedback_cat_other">Other</string>
+
+    <string name="privacy_dialog_title">RideSync Privacy Policy</string>
+    <string name="privacy_dialog_summary">• Location access is used only for pickup detection, map centering, and route search when permitted.\n• Accessibility automation runs locally on your device to read ride fares and never collects credentials, messages, or payment info.\n• Saved places stay on your device.\n• Optional email feedback never includes addresses, coordinates, or raw automation logs.</string>
+    <string name="privacy_open_full">Open Full Policy</string>
+    <string name="scan_failed_banner_text">Fare scan could not complete for %1$s.</string>
+    <string name="scan_failed_generic_text">Live fare comparison encountered a problem.</string>
 </resources>

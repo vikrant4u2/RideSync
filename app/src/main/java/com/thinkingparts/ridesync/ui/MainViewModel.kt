@@ -12,6 +12,10 @@ import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.accessibility.AutomationStateRepository
 import com.thinkingparts.ridesync.accessibility.RideAccessibilityService
+import com.thinkingparts.ridesync.feedback.ReviewPolicy
+import com.thinkingparts.ridesync.feedback.ReviewStorage
+import com.thinkingparts.ridesync.feedback.ReviewSuppressionContext
+import com.thinkingparts.ridesync.feedback.ReviewTriggerDecision
 import com.thinkingparts.ridesync.launcher.LaunchResult
 import com.thinkingparts.ridesync.launcher.ProviderAppLauncher
 import com.thinkingparts.ridesync.location.AppLanguageCatalog
@@ -98,6 +102,14 @@ data class ComparisonCategoryRowUi(
     val cells: Map<RideProvider, CategoryFareCellUi>
 )
 
+data class ScanReportMetadata(
+    val providerName: String? = null,
+    val errorCategory: String? = null,
+    val scanDurationMillis: Long? = null,
+    val attemptedProviders: Int? = null,
+    val successfulProviders: Int? = null
+)
+
 data class MainUiState(
     val pickup: LocationPoint? = null,
     val dropoff: LocationPoint? = null,
@@ -126,7 +138,8 @@ data class MainUiState(
     val ftueState: FtueState = FtueState(),
     val isMapAvailable: Boolean = true,
     val isNetworkAvailable: Boolean = true,
-    val mapsBanner: MapsBannerUi? = null
+    val mapsBanner: MapsBannerUi? = null,
+    val lastScanReportMetadata: ScanReportMetadata? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -135,6 +148,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val locationHelper = LocationHelper(application)
     private val locationStorage = LocationStorage(application)
     private val ftueStorage = FtueStorage(application)
+    private val reviewStorage = ReviewStorage(application)
 
     private val _pickup = MutableStateFlow(locationStorage.loadLastPickup())
     private val _dropoff = MutableStateFlow<LocationPoint?>(null)
@@ -158,10 +172,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isMapAvailable = MutableStateFlow(RideSyncApp.hasConfiguredMapsKey())
     private val _isNetworkAvailable = MutableStateFlow(true)
     private val _mapsBanner = MutableStateFlow<MapsBannerUi?>(null)
+    private val _lastScanMetadata = MutableStateFlow<ScanReportMetadata?>(null)
     private var batchScanJob: Job? = null
+    private var singleScanJob: Job? = null
     private var pickupSetInSession = false
 
     init {
+        reviewStorage.recordSessionStart()
         viewModelScope.launch {
             _installedMap.value = withContext(Dispatchers.IO) { loadInstalledMap() }
         }
@@ -417,7 +434,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ftueState = ftueState,
             isMapAvailable = isMapAvailable,
             isNetworkAvailable = isNetworkAvailable,
-            mapsBanner = effectiveMapsBanner
+            mapsBanner = effectiveMapsBanner,
+            lastScanReportMetadata = _lastScanMetadata.value
         )
     }.stateIn(
         scope = viewModelScope,
@@ -950,12 +968,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val queue = BatchScanPlanner.buildQueue(_installedMap.value, _preferredScanProviders.value)
 
         batchScanJob?.cancel()
+        singleScanJob?.cancel()
+        singleScanJob = null
         val category = _category.value
         val targetCategories = orderedSelectedCategories()
         batchScanJob = viewModelScope.launch {
+            val scanStartedAtMillis = System.currentTimeMillis()
             var completedCount = 0
             var succeededCount = 0
             var failedCount = 0
+            var firstFailedProvider: RideProvider? = null
             var cancelled = false
 
             for ((index, provider) in queue.withIndex()) {
@@ -980,6 +1002,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val launched = appLauncher.launchProvider(provider, pickup, dropoff)
                 if (launched !is LaunchResult.LaunchedApp) {
                     failedCount++
+                    if (firstFailedProvider == null) firstFailedProvider = provider
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
@@ -1005,6 +1028,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (stepResult == null) {
                     failedCount++
+                    if (firstFailedProvider == null) firstFailedProvider = provider
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
@@ -1014,6 +1038,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     completedCount++
                     if (stepResult.phase == AutomationPhase.FAILED) {
                         failedCount++
+                        if (firstFailedProvider == null) firstFailedProvider = provider
                     } else {
                         succeededCount++
                     }
@@ -1026,6 +1051,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _batchScanState.value = BatchScanState()
             if (!cancelled) {
+                val durationMs = (System.currentTimeMillis() - scanStartedAtMillis).coerceAtLeast(0L)
+                _lastScanMetadata.value = ScanReportMetadata(
+                    providerName = firstFailedProvider?.displayName,
+                    errorCategory = when {
+                        failedCount > 0 && succeededCount == 0 -> "PROVIDER_SCAN_FAILED"
+                        failedCount > 0 -> "PROVIDER_SCAN_PARTIAL"
+                        else -> "SCAN_COMPLETED"
+                    },
+                    scanDurationMillis = durationMs,
+                    attemptedProviders = queue.size,
+                    successfulProviders = succeededCount
+                )
+                if (succeededCount > 0) {
+                    reviewStorage.recordSuccessfulComparison()
+                }
                 AutomationStateRepository.updatePhase(
                     phase = AutomationPhase.IDLE,
                     provider = null,
@@ -1060,9 +1100,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             provider = provider,
             category = category,
             targetCategories = listOf(category),
-            mode = mode
+            mode = mode,
+            countAsBookingHandoff = true
         )
     }
+
+    fun evaluateReviewEligibility(suppressionContext: ReviewSuppressionContext): ReviewTriggerDecision {
+        val current = reviewStorage.loadState()
+        val now = System.currentTimeMillis()
+        val decision = ReviewPolicy.evaluateTrigger(current, suppressionContext, now)
+        if (decision == ReviewTriggerDecision.DEFER) {
+            reviewStorage.markEligibleOpportunityDeferred(now)
+        }
+        return decision
+    }
+
+    fun recordReviewAttemptStarted() {
+        reviewStorage.recordReviewRequestAttempt(System.currentTimeMillis())
+    }
+
+    fun hasDeferredReviewOpportunity(): Boolean =
+        reviewStorage.loadState().deferredEligibleOpportunity
 
     fun openBestEstimateProviderDirect(): RideProvider? {
         val installed = loadInstalledMap()
@@ -1075,6 +1133,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun stopAutomation() {
         batchScanJob?.cancel()
         batchScanJob = null
+        singleScanJob?.cancel()
+        singleScanJob = null
         _batchScanState.value = BatchScanState()
         AutomationStateRepository.cancelAutomation()
     }
@@ -1095,7 +1155,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         provider: RideProvider,
         category: RideCategory,
         targetCategories: List<RideCategory>,
-        mode: AutomationMode
+        mode: AutomationMode,
+        countAsBookingHandoff: Boolean = false
     ) {
         val pickup = _pickup.value
         val dropoff = _dropoff.value
@@ -1108,6 +1169,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             AutomationStateRepository.serviceConnected.value
         _accessibilityEnabled.value = accessibilityActive
 
+        singleScanJob?.cancel()
+        singleScanJob = null
         if (accessibilityActive) {
             AutomationStateRepository.startAutomation(
                 BookingRequest(
@@ -1127,8 +1190,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        val startedAtMillis = System.currentTimeMillis()
         when (val result = appLauncher.launchProvider(provider, pickup, dropoff)) {
             is LaunchResult.LaunchedApp -> {
+                if (countAsBookingHandoff) {
+                    reviewStorage.recordSuccessfulBookingHandoff()
+                } else if (accessibilityActive && mode == AutomationMode.COMPARE_AND_PREFILL) {
+                    singleScanJob = viewModelScope.launch {
+                        val stepResult = withTimeoutOrNull(27_000L) {
+                            AutomationStateRepository.automationState.first { state ->
+                                state.phase in setOf(
+                                    AutomationPhase.AWAITING_USER_CONFIRM,
+                                    AutomationPhase.FAILED,
+                                    AutomationPhase.CANCELLED
+                                )
+                            }
+                        }
+                        if (stepResult?.phase == AutomationPhase.CANCELLED) {
+                            return@launch
+                        }
+                        val durationMs = (System.currentTimeMillis() - startedAtMillis).coerceAtLeast(0L)
+                        if (stepResult == null) {
+                            _lastScanMetadata.value = ScanReportMetadata(
+                                providerName = provider.displayName,
+                                errorCategory = "PROVIDER_SCAN_TIMEOUT",
+                                scanDurationMillis = durationMs,
+                                attemptedProviders = 1,
+                                successfulProviders = 0
+                            )
+                            AutomationStateRepository.updatePhase(
+                                phase = AutomationPhase.FAILED,
+                                provider = provider,
+                                message = appStr(R.string.status_scan_timeout, provider.displayName)
+                            )
+                            bringAppToForeground()
+                            return@launch
+                        }
+                        val succeeded = stepResult.phase == AutomationPhase.AWAITING_USER_CONFIRM
+                        _lastScanMetadata.value = ScanReportMetadata(
+                            providerName = provider.displayName,
+                            errorCategory = if (succeeded) "SCAN_COMPLETED" else "PROVIDER_SCAN_FAILED",
+                            scanDurationMillis = durationMs,
+                            attemptedProviders = 1,
+                            successfulProviders = if (succeeded) 1 else 0
+                        )
+                        if (succeeded) {
+                            reviewStorage.recordSuccessfulComparison()
+                            AutomationStateRepository.updatePhase(
+                                phase = AutomationPhase.IDLE,
+                                provider = null,
+                                message = stepResult.statusMessage
+                            )
+                        }
+                        bringAppToForeground()
+                    }
+                }
                 if (!accessibilityActive &&
                     (provider == RideProvider.RAPIDO ||
                         provider == RideProvider.BHARAT_TAXI ||
@@ -1145,6 +1261,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _bannerMessage.value = UiText(R.string.banner_provider_not_installed, provider.displayName)
             }
             is LaunchResult.Failed -> {
+                _lastScanMetadata.value = ScanReportMetadata(
+                    providerName = provider.displayName,
+                    errorCategory = "PROVIDER_LAUNCH_FAILED"
+                )
                 AutomationStateRepository.cancelAutomation(result.reason)
                 _bannerMessage.value = UiText(R.string.banner_unable_to_launch, provider.displayName)
             }

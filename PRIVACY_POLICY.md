@@ -22,7 +22,11 @@ RideSync is an Android ride-booking comparison utility that helps you compare fa
 - Google Mobile Ads may collect device identifiers (including the Android Advertising ID / `AD_ID`), IP address, app interaction events, and diagnostic information in accordance with Google's Privacy Policy (`https://policies.google.com/privacy`) to deliver, measure, and prevent fraud in advertisements.
 
 ### Local Storage
-- Your saved places, custom place labels (`Home`, `Work`, etc.), and last selected ride categories are stored locally on your device using Android `SharedPreferences` and can be deleted anytime inside the app.
+- Your saved places, custom place labels (`Home`, `Work`, etc.), app preferences, and non-personal review-prompt eligibility counters (session count, comparison count, cooldown timestamps) are stored locally on your device using Android `SharedPreferences` and can be deleted anytime inside the app.
+
+### User Feedback & In-App Reviews
+- **Email Feedback (`support@thinkingparts.com`)**: Sending feedback is completely optional and initiated by you via your device's email app (`ACTION_SENDTO`). RideSync never attaches GPS coordinates, pickup/destination addresses, saved-place labels, ride credentials, payment info, or raw accessibility logs to feedback drafts. Optional device manufacturer/model info is included only if you explicitly enable the diagnostics toggle.
+- **Google Play In-App Review**: RideSync uses Google Play's native In-App Review API (`ReviewManager`) without collecting or transmitting sentiment pre-screening or rating data.
 
 ## 2. Data Sharing and Sale
 - ThinkingParts does **not** operate user accounts, does **not** collect ride history on external servers, and does **not** sell your personal data.
