@@ -125,6 +125,12 @@ android {
         viewBinding = true
         buildConfig = true
     }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        lintConfig = file("lint.xml")
+    }
 }
 
 dependencies {

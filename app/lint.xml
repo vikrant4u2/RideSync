@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- RideSync does not post notifications; ignore transitive Glide NotificationTarget false positive from Places SDK -->
+    <issue id="NotificationPermission">
+        <ignore regexp="NotificationTarget" />
+    </issue>
+</lint>

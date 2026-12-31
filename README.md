@@ -60,7 +60,7 @@ Every release build (`assembleRelease` / `bundleRelease`) and CI run automatical
   - Embeds `assets/third_party_notices.txt` inside every release APK and AAB.
   - Writes `app/build/reports/compliance/ridesync-dependency-inventory.csv` and `app/build/reports/compliance/THIRD_PARTY_NOTICES.md`.
   - Automatically syncs [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) at the repository root after `assembleRelease` and `bundleRelease`.
-- **CI Release Attachment (`.github/workflows/release-compliance.yml`)**: Runs unit tests, Licensee checks, and SBOM/notice generation on pushes/PRs, and attaches compliance artifacts automatically to `v*` GitHub Releases.
+- **CI Quality Gates (`.github/workflows/ci-quality-gates.yml`)**: Runs mandatory Debug/Release builds (`assembleDebug`, `assembleRelease`, `bundleRelease`), unit tests (`testDebugUnitTest`), Android Lint (`lintDebug`), Licensee license checks, and SBOM/notice generation on every PR/push within a single cached Linux job, and attaches compliance artifacts automatically to `v*` GitHub Releases.
 
 > Note: Accessibility node selectors rely on visible UI labels inside third-party apps (Uber, Ola, Rapido, Bharat Taxi, Namma Yatri) and may require heuristic updates in `ProviderUiProfiles` / `RideAutomationEngine` if a provider redesigns its UI.
 
