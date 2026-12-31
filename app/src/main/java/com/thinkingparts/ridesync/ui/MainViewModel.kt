@@ -43,6 +43,9 @@ import com.thinkingparts.ridesync.model.QuoteKey
 import com.thinkingparts.ridesync.model.QuoteSource
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
+import com.thinkingparts.ridesync.telemetry.PrivacySettingsStorage
+import com.thinkingparts.ridesync.telemetry.TelemetryPrivacyState
 import com.thinkingparts.ridesync.model.RideQuote
 import com.thinkingparts.ridesync.onboarding.FtueConsentStatus
 import com.thinkingparts.ridesync.onboarding.FtuePermissionStatus
@@ -139,7 +142,8 @@ data class MainUiState(
     val isMapAvailable: Boolean = true,
     val isNetworkAvailable: Boolean = true,
     val mapsBanner: MapsBannerUi? = null,
-    val lastScanReportMetadata: ScanReportMetadata? = null
+    val lastScanReportMetadata: ScanReportMetadata? = null,
+    val privacyState: TelemetryPrivacyState = TelemetryPrivacyState()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -149,6 +153,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val locationStorage = LocationStorage(application)
     private val ftueStorage = FtueStorage(application)
     private val reviewStorage = ReviewStorage(application)
+    private val privacyStorage = PrivacySettingsStorage(application)
 
     private val _pickup = MutableStateFlow(locationStorage.loadLastPickup())
     private val _dropoff = MutableStateFlow<LocationPoint?>(null)
@@ -173,6 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isNetworkAvailable = MutableStateFlow(true)
     private val _mapsBanner = MutableStateFlow<MapsBannerUi?>(null)
     private val _lastScanMetadata = MutableStateFlow<ScanReportMetadata?>(null)
+    private val _privacyState = MutableStateFlow(privacyStorage.loadState())
     private var batchScanJob: Job? = null
     private var singleScanJob: Job? = null
     private var pickupSetInSession = false
@@ -224,7 +230,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _ftueState,
         _isMapAvailable,
         _isNetworkAvailable,
-        _mapsBanner
+        _mapsBanner,
+        _privacyState
     ) { values ->
         val form = values[0] as FormSnapshot
         @Suppress("UNCHECKED_CAST")
@@ -241,6 +248,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val isMapAvailable = values[9] as Boolean
         val isNetworkAvailable = values[10] as Boolean
         val explicitMapsBanner = values[11] as MapsBannerUi?
+        val privacyState = values[12] as TelemetryPrivacyState
 
         val distance = if (form.pickup != null && form.dropoff != null) {
             LocationHelper.safeDistanceKm(form.pickup, form.dropoff)
@@ -435,7 +443,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isMapAvailable = isMapAvailable,
             isNetworkAvailable = isNetworkAvailable,
             mapsBanner = effectiveMapsBanner,
-            lastScanReportMetadata = _lastScanMetadata.value
+            lastScanReportMetadata = _lastScanMetadata.value,
+            privacyState = privacyState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -450,7 +459,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ftueState = _ftueState.value,
             isMapAvailable = _isMapAvailable.value,
             isNetworkAvailable = _isNetworkAvailable.value,
-            mapsBanner = _mapsBanner.value
+            mapsBanner = _mapsBanner.value,
+            privacyState = _privacyState.value
         )
     )
 
@@ -534,6 +544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         locationStorage.saveLastPickup(resolved)
         applyRecentLocations(locationStorage.addRecentLocation(resolved))
         _bannerMessage.value = null
+        AppTelemetry.trackPickupSelected(source = if (!point.label.isNullOrBlank()) "saved_place" else "map_or_search")
     }
 
     fun setDropoff(point: LocationPoint) {
@@ -542,6 +553,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         locationStorage.saveLastDropoff(resolved)
         applyRecentLocations(locationStorage.addRecentLocation(resolved))
         _bannerMessage.value = null
+        AppTelemetry.trackDestinationSelected(source = if (!point.label.isNullOrBlank()) "saved_place" else "map_or_search")
     }
 
     /**
@@ -649,7 +661,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val resolved = AppLanguageCatalog.resolveTag(tag)
         _languageTag.value = resolved
         locationStorage.saveLanguageTag(resolved)
+        AppTelemetry.trackLanguageChanged(resolved)
         return true
+    }
+
+    fun setUsageAnalyticsEnabled(enabled: Boolean) {
+        val updated = privacyStorage.setUsageAnalyticsEnabled(enabled)
+        _privacyState.value = updated
+        AppTelemetry.applyPrivacyPreferences(updated)
+    }
+
+    fun setCrashDiagnosticsEnabled(enabled: Boolean) {
+        val updated = privacyStorage.setCrashDiagnosticsEnabled(enabled)
+        _privacyState.value = updated
+        AppTelemetry.applyPrivacyPreferences(updated)
     }
 
     fun setAutoConfirmEnabled(enabled: Boolean) {
@@ -761,6 +786,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onConnectivityChanged(available: Boolean) {
         val wasAvailable = _isNetworkAvailable.value
         _isNetworkAvailable.value = available
+        AppTelemetry.updateContext(networkAvailable = available)
         if (available && !wasAvailable) {
             locationHelper.circuitBreaker.resetRecoverable()
             clearMapsBannerIfType(
@@ -972,6 +998,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         singleScanJob = null
         val category = _category.value
         val targetCategories = orderedSelectedCategories()
+        AppTelemetry.trackRideSearchStarted(providerCount = queue.size, mode = "batch")
         batchScanJob = viewModelScope.launch {
             val scanStartedAtMillis = System.currentTimeMillis()
             var completedCount = 0
@@ -1023,12 +1050,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 if (stepResult?.phase == AutomationPhase.CANCELLED) {
                     cancelled = true
+                    AppTelemetry.trackRideSearchCancelled()
                     break
                 }
 
                 if (stepResult == null) {
                     failedCount++
                     if (firstFailedProvider == null) firstFailedProvider = provider
+                    AppTelemetry.recordNonFatal(
+                        operationName = "batch_provider_scan",
+                        errorCategory = "timeout",
+                        rideProvider = provider.name.lowercase(),
+                        detail = "Provider scan timed out during batch scan"
+                    )
                     AutomationStateRepository.updatePhase(
                         phase = AutomationPhase.FAILED,
                         provider = provider,
@@ -1064,7 +1098,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     successfulProviders = succeededCount
                 )
                 if (succeededCount > 0) {
+                    AppTelemetry.trackRideSearchCompleted(
+                        providerCount = queue.size,
+                        succeededCount = succeededCount,
+                        responseTimeMs = durationMs
+                    )
                     reviewStorage.recordSuccessfulComparison()
+                } else if (queue.isNotEmpty()) {
+                    AppTelemetry.trackRideSearchFailed(
+                        errorCategory = "provider_scan_failed",
+                        responseTimeMs = durationMs,
+                        providerName = firstFailedProvider?.name?.lowercase()
+                    )
                 }
                 AutomationStateRepository.updatePhase(
                     phase = AutomationPhase.IDLE,
@@ -1081,6 +1126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun scanProviderFare(provider: RideProvider) {
+        AppTelemetry.trackProviderSelected(provider.name.lowercase(), "scan")
         launchRideFlow(
             provider = provider,
             category = _category.value,
@@ -1090,6 +1136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun bookProviderRide(provider: RideProvider, category: RideCategory = _category.value) {
+        AppTelemetry.trackProviderSelected(provider.name.lowercase(), "book")
         val allowAutoConfirm = FtuePolicy.canUseAutoConfirmBooking(_ftueState.value)
         val mode = if (_autoConfirm.value && allowAutoConfirm) {
             AutomationMode.AUTO_CONFIRM_BOOKING
@@ -1131,6 +1178,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopAutomation() {
+        val wasActive = batchScanJob?.isActive == true ||
+            singleScanJob?.isActive == true ||
+            AutomationStateRepository.automationState.value.isRunning
+        if (wasActive) {
+            AppTelemetry.trackRideSearchCancelled()
+        }
         batchScanJob?.cancel()
         batchScanJob = null
         singleScanJob?.cancel()
@@ -1191,6 +1244,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val startedAtMillis = System.currentTimeMillis()
+        if (!countAsBookingHandoff) {
+            AppTelemetry.trackRideSearchStarted(providerCount = 1, mode = "single")
+        }
         when (val result = appLauncher.launchProvider(provider, pickup, dropoff)) {
             is LaunchResult.LaunchedApp -> {
                 if (countAsBookingHandoff) {
@@ -1207,10 +1263,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                         if (stepResult?.phase == AutomationPhase.CANCELLED) {
+                            AppTelemetry.trackRideSearchCancelled()
                             return@launch
                         }
                         val durationMs = (System.currentTimeMillis() - startedAtMillis).coerceAtLeast(0L)
                         if (stepResult == null) {
+                            AppTelemetry.trackRideSearchFailed(
+                                errorCategory = "timeout",
+                                responseTimeMs = durationMs,
+                                providerName = provider.name.lowercase()
+                            )
+                            AppTelemetry.recordNonFatal(
+                                operationName = "single_provider_scan",
+                                errorCategory = "timeout",
+                                rideProvider = provider.name.lowercase(),
+                                detail = "Single provider scan timed out"
+                            )
                             _lastScanMetadata.value = ScanReportMetadata(
                                 providerName = provider.displayName,
                                 errorCategory = "PROVIDER_SCAN_TIMEOUT",
@@ -1235,11 +1303,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             successfulProviders = if (succeeded) 1 else 0
                         )
                         if (succeeded) {
+                            AppTelemetry.trackRideSearchCompleted(
+                                providerCount = 1,
+                                succeededCount = 1,
+                                responseTimeMs = durationMs
+                            )
                             reviewStorage.recordSuccessfulComparison()
                             AutomationStateRepository.updatePhase(
                                 phase = AutomationPhase.IDLE,
                                 provider = null,
                                 message = stepResult.statusMessage
+                            )
+                        } else {
+                            AppTelemetry.trackRideSearchFailed(
+                                errorCategory = "provider_scan_failed",
+                                responseTimeMs = durationMs,
+                                providerName = provider.name.lowercase()
                             )
                         }
                         bringAppToForeground()
@@ -1261,6 +1340,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _bannerMessage.value = UiText(R.string.banner_provider_not_installed, provider.displayName)
             }
             is LaunchResult.Failed -> {
+                AppTelemetry.trackRideSearchFailed(
+                    errorCategory = "provider_launch_failed",
+                    responseTimeMs = (System.currentTimeMillis() - startedAtMillis).coerceAtLeast(0L),
+                    providerName = provider.name.lowercase()
+                )
                 _lastScanMetadata.value = ScanReportMetadata(
                     providerName = provider.displayName,
                     errorCategory = "PROVIDER_LAUNCH_FAILED"

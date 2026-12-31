@@ -93,6 +93,7 @@ import com.thinkingparts.ridesync.BuildConfig
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import com.thinkingparts.ridesync.databinding.DialogAppearanceBinding
 import com.thinkingparts.ridesync.databinding.DialogFeedbackBinding
 import com.thinkingparts.ridesync.databinding.DialogLocationQuickSearchBinding
@@ -169,6 +170,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     private var lastRenderedPickup: LocationPoint? = null
     private var lastRenderedDropoff: LocationPoint? = null
     private var suppressAutoConfirmSwitch = false
+    private var suppressPrivacySwitches = false
+    private var lastTrackedComparisonSignature: String? = null
     private var suppressCategorySelection = false
     private var isAutomationExpanded = false
     private var pendingLocationAction = LocationAction.NONE
@@ -242,9 +245,11 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         refreshFtueFromViewModel()
         if (granted) {
+            AppTelemetry.trackPermissionGranted("location")
             enableMyLocationLayerIfPermitted()
             ensureDeviceLocationEnabled(pendingLocationAction)
         } else {
+            AppTelemetry.trackPermissionDenied("location")
             pendingLocationAction = LocationAction.NONE
             viewModel.reportBannerType(MapsUiBannerType.GPS_DISABLED)
             Toast.makeText(this, getString(R.string.location_permission_denied), Toast.LENGTH_SHORT).show()
@@ -349,6 +354,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onResume() {
         super.onResume()
+        AppTelemetry.trackScreenView("home", "MainActivity")
         bannerAdView?.resume()
         viewModel.onConnectivityChanged(isCurrentlyOnline())
         enableMyLocationLayerIfPermitted()
@@ -533,6 +539,32 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             }
         }
 
+        binding.switchUsageAnalytics.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressPrivacySwitches) return@setOnCheckedChangeListener
+            viewModel.setUsageAnalyticsEnabled(isChecked)
+            Toast.makeText(
+                this,
+                getString(
+                    if (isChecked) R.string.privacy_analytics_enabled_toast
+                    else R.string.privacy_analytics_disabled_toast
+                ),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        binding.switchCrashDiagnostics.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressPrivacySwitches) return@setOnCheckedChangeListener
+            viewModel.setCrashDiagnosticsEnabled(isChecked)
+            Toast.makeText(
+                this,
+                getString(
+                    if (isChecked) R.string.privacy_crash_enabled_toast
+                    else R.string.privacy_crash_disabled_toast
+                ),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
         reorderCategoryChips(viewModel.startupCategory(), viewModel.startupSelectedCategories())
 
         binding.chipGroupCategory.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -605,6 +637,15 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
             binding.switchAutoConfirm.isChecked = state.autoConfirmEnabled
             suppressAutoConfirmSwitch = false
         }
+
+        suppressPrivacySwitches = true
+        if (binding.switchUsageAnalytics.isChecked != state.privacyState.usageAnalyticsEnabled) {
+            binding.switchUsageAnalytics.isChecked = state.privacyState.usageAnalyticsEnabled
+        }
+        if (binding.switchCrashDiagnostics.isChecked != state.privacyState.crashDiagnosticsEnabled) {
+            binding.switchCrashDiagnostics.isChecked = state.privacyState.crashDiagnosticsEnabled
+        }
+        suppressPrivacySwitches = false
 
         if (state.bestQuoteSummary?.liveFareText != null && !state.ftueState.firstComparisonCompleted) {
             showCompletedComparisonBannerInSession = true
@@ -762,6 +803,21 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun renderProviderResults(state: MainUiState) {
+        val hasLiveQuotes = state.providerCards.any { it.isLiveQuote } ||
+            state.comparisonRows.any { row -> row.cells.values.any { it.isLiveQuote } }
+        if (state.pickup != null && state.dropoff != null) {
+            val signature = "${state.pickup.hashCode()}|${state.dropoff.hashCode()}|${state.selectedCategory.name}|${state.providerCards.size}|$hasLiveQuotes"
+            if (signature != lastTrackedComparisonSignature) {
+                lastTrackedComparisonSignature = signature
+                AppTelemetry.trackFareComparisonViewed(
+                    providerCount = state.providerCards.size,
+                    hasLiveQuotes = hasLiveQuotes
+                )
+                state.providerCards.forEach { card ->
+                    AppTelemetry.trackProviderViewed(card.provider.name.lowercase())
+                }
+            }
+        }
         if (state.comparisonRows.size <= 1) {
             renderProviderCards(state.providerCards)
             return
@@ -1878,6 +1934,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         if (!hasLocationPermission()) {
             pendingLocationAction = action
             isPermissionPromptActive = true
+            AppTelemetry.trackPermissionRequested("location")
             locationPermissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -2611,6 +2668,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         }
 
         binding.btnFallbackRetry.setOnClickListener {
+            AppTelemetry.trackMapErrorRetry(banner.type.name, retryCount = 1)
             viewModel.onConnectivityChanged(isCurrentlyOnline())
             if (viewModel.retryMapsAndLocation()) {
                 requestMapInitialization()
@@ -2827,6 +2885,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         preselectedProvider: RideProvider? = null,
         explicitErrorCategory: String? = null
     ) {
+        AppTelemetry.trackFeedbackOpened(source = explicitErrorCategory ?: mode.name.lowercase())
         val sheet = BottomSheetDialog(this)
         val fb = DialogFeedbackBinding.inflate(layoutInflater)
         fb.tvFeedbackTitle.text = getString(R.string.feedback_title)
@@ -2981,12 +3040,20 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 }
             } catch (_: ActivityNotFoundException) {
                 false
+            } catch (e: Exception) {
+                AppTelemetry.trackFeedbackFailed("email_launch_failed", e)
+                false
             }
 
             if (opened) {
+                AppTelemetry.trackFeedbackSubmitted(
+                    categoryName = cat.name.lowercase(),
+                    providerName = selectedProvider?.name?.lowercase()
+                )
                 Toast.makeText(this, getString(R.string.feedback_email_opened), Toast.LENGTH_LONG).show()
                 sheet.dismiss()
             } else {
+                AppTelemetry.trackFeedbackFailed("no_email_app")
                 fb.cardEmailFallback.visibility = View.VISIBLE
                 fb.btnCopyFeedbackDraft.setOnClickListener {
                     copyToClipboard("feedback_draft", "$subject\n\n$body", R.string.copied_feedback_toast)

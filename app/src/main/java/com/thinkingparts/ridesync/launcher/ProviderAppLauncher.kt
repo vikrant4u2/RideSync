@@ -10,6 +10,7 @@ import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.model.LocationPoint
 import com.thinkingparts.ridesync.model.RideProvider
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 
 sealed interface LaunchResult {
     data class LaunchedApp(val provider: RideProvider, val viaDeepLink: Boolean) : LaunchResult
@@ -44,7 +45,11 @@ class ProviderAppLauncher(private val context: Context) {
         pickup: LocationPoint,
         dropoff: LocationPoint
     ): LaunchResult {
-        if (!isInstalled(provider)) {
+        val installed = isInstalled(provider)
+        val providerKey = provider.name.lowercase()
+        AppTelemetry.trackProviderLaunchAttempted(providerKey, installed)
+        if (!installed) {
+            AppTelemetry.trackProviderUnavailable(providerKey)
             return openPlayStore(provider)
         }
 
@@ -55,11 +60,13 @@ class ProviderAppLauncher(private val context: Context) {
         ) {
             val primaryUri = ProviderDeepLinkBuilder.buildPrimaryUri(provider, pickup, dropoff)
             if (tryStartTargetedUri(primaryUri, provider.packageName)) {
+                AppTelemetry.trackProviderLaunchSuccess(providerKey, "deep_link")
                 return LaunchResult.LaunchedApp(provider, viaDeepLink = true)
             }
 
             val fallbackUri = ProviderDeepLinkBuilder.buildFallbackUri(provider, pickup, dropoff)
             if (fallbackUri != null && tryStartTargetedUri(fallbackUri, provider.packageName)) {
+                AppTelemetry.trackProviderLaunchSuccess(providerKey, "deep_link_fallback")
                 return LaunchResult.LaunchedApp(provider, viaDeepLink = true)
             }
         }
@@ -69,8 +76,10 @@ class ProviderAppLauncher(private val context: Context) {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             return try {
                 context.startActivity(launchIntent)
+                AppTelemetry.trackProviderLaunchSuccess(providerKey, "package_launcher")
                 LaunchResult.LaunchedApp(provider, viaDeepLink = false)
             } catch (e: Exception) {
+                AppTelemetry.trackProviderLaunchFailed(providerKey, "intent_launch", e)
                 LaunchResult.Failed(
                     provider,
                     e.message ?: RideSyncApp.localizedContext(context)
@@ -79,10 +88,12 @@ class ProviderAppLauncher(private val context: Context) {
             }
         }
 
+        AppTelemetry.trackProviderUnavailable(providerKey)
         return openPlayStore(provider)
     }
 
     fun openPlayStore(provider: RideProvider): LaunchResult {
+        val providerKey = provider.name.lowercase()
         val marketIntent = Intent(
             Intent.ACTION_VIEW,
             Uri.parse(ProviderDeepLinkBuilder.buildPlayStoreUri(provider))
@@ -90,6 +101,7 @@ class ProviderAppLauncher(private val context: Context) {
 
         return try {
             context.startActivity(marketIntent)
+            AppTelemetry.trackProviderLaunchSuccess(providerKey, "play_store")
             LaunchResult.OpenedPlayStore(provider)
         } catch (_: ActivityNotFoundException) {
             val webIntent = Intent(
@@ -98,8 +110,10 @@ class ProviderAppLauncher(private val context: Context) {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 context.startActivity(webIntent)
+                AppTelemetry.trackProviderLaunchSuccess(providerKey, "play_store_web")
                 LaunchResult.OpenedPlayStore(provider)
             } catch (e: Exception) {
+                AppTelemetry.trackProviderLaunchFailed(providerKey, "play_store_unavailable", e)
                 LaunchResult.Failed(
                     provider,
                     e.message ?: RideSyncApp.localizedContext(context)

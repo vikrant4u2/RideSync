@@ -1,16 +1,17 @@
 # RideSync Third-Party Dependency Inventory & Notices
 
 Generated automatically by Gradle (`:app:generateReleaseCompliance`) for **RideSync 1.4.2 (versionCode 11)** (`releaseRuntimeClasspath`).
-Contains **118** validated release runtime dependencies.
+Contains **152** validated release runtime dependencies.
 
 ## License Summary
 
 | License | Count |
 | --- | ---: |
-| Apache-2.0 | 96 |
-| Android Software Development Kit License | 13 |
+| Apache-2.0 | 122 |
+| Android Software Development Kit License | 20 |
 | BSD-2-Clause OR Apache-2.0 | 4 |
 | Play Core Software Development Kit Terms of Service | 3 |
+| BSD-3-Clause | 1 |
 | Google Maps Platform Terms of Service | 1 |
 | MIT | 1 |
 
@@ -41,6 +42,18 @@ Contains **118** validated release runtime dependencies.
 | `androidx.customview:customview` | `1.1.0` | Apache-2.0 | [Link](http://source.android.com) | `01f76ab043770a97...` |
 | `androidx.customview:customview-poolingcontainer` | `1.0.0` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `3584102fc49bf399...` |
 | `androidx.databinding:viewbinding` | `8.10.1` | Apache-2.0 | [Link](https://www.apache.org/licenses/LICENSE-2.0) | `8752266dccb7d244...` |
+| `androidx.datastore:datastore` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | - |
+| `androidx.datastore:datastore-android` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `7a9d6f60218d775f...` |
+| `androidx.datastore:datastore-core` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | - |
+| `androidx.datastore:datastore-core-android` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `b0af78f90883407a...` |
+| `androidx.datastore:datastore-core-okio` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | - |
+| `androidx.datastore:datastore-core-okio-jvm` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `291506b4fce39824...` |
+| `androidx.datastore:datastore-preferences` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | - |
+| `androidx.datastore:datastore-preferences-android` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `90db5c04b1486fad...` |
+| `androidx.datastore:datastore-preferences-core` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | - |
+| `androidx.datastore:datastore-preferences-core-jvm` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `cb39e1223b4324d7...` |
+| `androidx.datastore:datastore-preferences-external-protobuf` | `1.1.3` | BSD-3-Clause | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `fcb3f373cf743426...` |
+| `androidx.datastore:datastore-preferences-proto` | `1.1.3` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `63686a612f39b8ca...` |
 | `androidx.documentfile:documentfile` | `1.0.0` | Apache-2.0 | [Link](http://source.android.com) | `865a061ef2fad165...` |
 | `androidx.drawerlayout:drawerlayout` | `1.1.1` | Apache-2.0 | [Link](http://source.android.com) | `2c5f0dca378eb78c...` |
 | `androidx.dynamicanimation:dynamicanimation` | `1.0.0` | Apache-2.0 | [Link](http://source.android.com) | `ce005162c229bf30...` |
@@ -68,8 +81,8 @@ Contains **118** validated release runtime dependencies.
 | `androidx.loader:loader` | `1.0.0` | Apache-2.0 | [Link](http://source.android.com) | `11f735cb3b55c458...` |
 | `androidx.localbroadcastmanager:localbroadcastmanager` | `1.0.0` | Apache-2.0 | [Link](http://source.android.com) | `e71c328ceef5c4a7...` |
 | `androidx.print:print` | `1.0.0` | Apache-2.0 | [Link](http://source.android.com) | `1d5c7f3135a1bba6...` |
-| `androidx.privacysandbox.ads:ads-adservices` | `1.0.0-beta05` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `0127578cdcedad7c...` |
-| `androidx.privacysandbox.ads:ads-adservices-java` | `1.0.0-beta05` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `97ea532b46bc83f5...` |
+| `androidx.privacysandbox.ads:ads-adservices` | `1.1.0-beta11` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `540a6e2dc78e3706...` |
+| `androidx.privacysandbox.ads:ads-adservices-java` | `1.1.0-beta11` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `b2885db5ddad9b45...` |
 | `androidx.profileinstaller:profileinstaller` | `1.4.0` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `d502141fcce90243...` |
 | `androidx.recyclerview:recyclerview` | `1.3.2` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `005cf51510493a24...` |
 | `androidx.resourceinspection:resourceinspection-annotation` | `1.0.1` | Apache-2.0 | [Link](https://cs.android.com/androidx/platform/frameworks/support) | `8cff870ec6fb31db...` |
@@ -94,20 +107,25 @@ Contains **118** validated release runtime dependencies.
 | `com.github.bumptech.glide:disklrucache` | `4.11.0` | BSD-2-Clause OR Apache-2.0 | [Link](https://github.com/bumptech/glide) | `d06775a5171b777a...` |
 | `com.github.bumptech.glide:gifdecoder` | `4.11.0` | BSD-2-Clause OR Apache-2.0 | [Link](https://github.com/bumptech/glide) | `197a1cd5b76855aa...` |
 | `com.github.bumptech.glide:glide` | `4.11.0` | BSD-2-Clause OR Apache-2.0 | [Link](https://github.com/bumptech/glide) | `5c294e6a5f0f812c...` |
-| `com.google.android.datatransport:transport-api` | `3.1.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `7dafc39f0ea83547...` |
-| `com.google.android.datatransport:transport-backend-cct` | `3.2.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `8f0c5f96e522745f...` |
-| `com.google.android.datatransport:transport-runtime` | `3.2.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `e2a00be88fa18dae...` |
+| `com.google.android.datatransport:transport-api` | `3.2.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `e2552d1dc75c7280...` |
+| `com.google.android.datatransport:transport-backend-cct` | `3.3.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `2a6a9d89f24ab7df...` |
+| `com.google.android.datatransport:transport-runtime` | `3.3.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `15f9c14fc07a8c92...` |
 | `com.google.android.gms:play-services-ads` | `23.6.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `015ee64dbaf422a3...` |
 | `com.google.android.gms:play-services-ads-base` | `23.6.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `25bfd1b2dbd72cca...` |
 | `com.google.android.gms:play-services-ads-identifier` | `18.0.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `730c9b67e4f85dbb...` |
 | `com.google.android.gms:play-services-ads-lite` | `23.6.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `098781150e31b2f7...` |
 | `com.google.android.gms:play-services-appset` | `16.0.1` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `e04ecd4f75cf45ca...` |
 | `com.google.android.gms:play-services-base` | `18.5.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `59a5c0c2da12311d...` |
-| `com.google.android.gms:play-services-basement` | `18.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `ce5c936fd66814b3...` |
+| `com.google.android.gms:play-services-basement` | `18.5.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `a3df6efb29beb2ff...` |
 | `com.google.android.gms:play-services-location` | `21.3.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `d5024384d5bf66c7...` |
 | `com.google.android.gms:play-services-maps` | `19.0.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `eeb5e23ef456b816...` |
-| `com.google.android.gms:play-services-measurement-base` | `20.1.2` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `ee947d7a0fe22c5a...` |
-| `com.google.android.gms:play-services-measurement-sdk-api` | `20.1.2` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `cd910d45be7ebe3b...` |
+| `com.google.android.gms:play-services-measurement` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `87cacab0659e91f2...` |
+| `com.google.android.gms:play-services-measurement-api` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `7ddf070ce946500e...` |
+| `com.google.android.gms:play-services-measurement-base` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `a5403425afdb99b9...` |
+| `com.google.android.gms:play-services-measurement-impl` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `d7002aef41f245e9...` |
+| `com.google.android.gms:play-services-measurement-sdk` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `cb82bb5f7609517f...` |
+| `com.google.android.gms:play-services-measurement-sdk-api` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `be04022024de3fbb...` |
+| `com.google.android.gms:play-services-stats` | `17.0.2` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `dd4314a53f49a378...` |
 | `com.google.android.gms:play-services-tasks` | `18.2.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `7f2aaa8f502068ea...` |
 | `com.google.android.libraries.places:places` | `4.4.1` | Google Maps Platform Terms of Service | [Link](https://cloud.google.com/maps-platform/terms/) | `2b47f0a2eac35cdb...` |
 | `com.google.android.material:material` | `1.12.0` | Apache-2.0 | [Link](https://github.com/material-components/material-components-android) | `4a672941b626b9ab...` |
@@ -119,19 +137,36 @@ Contains **118** validated release runtime dependencies.
 | `com.google.code.findbugs:jsr305` | `3.0.2` | Apache-2.0 | [Link](https://code.google.com/p/jsr-305/) | `766ad2a0783f2687...` |
 | `com.google.code.gson:gson` | `2.10` | Apache-2.0 | [Link](https://github.com/google/gson/gson/) | `0cdd163ce3598a20...` |
 | `com.google.errorprone:error_prone_annotations` | `2.28.0` | Apache-2.0 | [Link](https://github.com/google/error-prone) | `f3fc8a3a0a402070...` |
+| `com.google.firebase:firebase-analytics` | `22.4.0` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `aef12c1d35b92422...` |
+| `com.google.firebase:firebase-annotations` | `16.2.0` | Apache-2.0 | [Link](https://www.apache.org/licenses/LICENSE-2.0) | `46f6d5dfdd2ccf3c...` |
+| `com.google.firebase:firebase-common` | `21.0.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `379287d717137151...` |
+| `com.google.firebase:firebase-common-ktx` | `21.0.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `25fc80c9bb9ecb16...` |
+| `com.google.firebase:firebase-components` | `18.0.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `c7c48a3a80f44a49...` |
+| `com.google.firebase:firebase-config-interop` | `16.0.1` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `6dbb0cf1c46e45fd...` |
+| `com.google.firebase:firebase-crashlytics` | `19.4.2` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `0349d28fc9f8bc3c...` |
+| `com.google.firebase:firebase-datatransport` | `19.0.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `0503350ae311f382...` |
 | `com.google.firebase:firebase-encoders` | `17.0.0` | Apache-2.0 | [Link](https://www.apache.org/licenses/LICENSE-2.0) | `282a5a703f9b7eb5...` |
-| `com.google.firebase:firebase-encoders-json` | `18.0.0` | Apache-2.0 | [Link](https://www.apache.org/licenses/LICENSE-2.0) | `80aece7e1ef58957...` |
+| `com.google.firebase:firebase-encoders-json` | `18.0.1` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `4a742b9f3ef681cd...` |
 | `com.google.firebase:firebase-encoders-proto` | `16.0.0` | Apache-2.0 | [Link](https://www.apache.org/licenses/LICENSE-2.0) | `293db96a0d1d43f0...` |
+| `com.google.firebase:firebase-installations` | `18.0.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `95063adfb17ffe49...` |
+| `com.google.firebase:firebase-installations-interop` | `17.2.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `dd1b6208a36894e7...` |
+| `com.google.firebase:firebase-measurement-connector` | `20.0.1` | Android Software Development Kit License | [Link](https://developer.android.com/studio/terms.html) | `b76be38da54f972b...` |
+| `com.google.firebase:firebase-sessions` | `2.1.0` | Apache-2.0 | [Link](https://github.com/firebase/firebase-android-sdk) | `c413b0a1d158b891...` |
 | `com.google.guava:failureaccess` | `1.0.2` | Apache-2.0 | [Link](https://github.com/google/guava) | `8a8f81cf9b359e3f...` |
 | `com.google.guava:guava` | `33.3.0-android` | Apache-2.0 | [Link](https://github.com/google/guava) | `710ece381387ba3e...` |
 | `com.google.guava:listenablefuture` | `9999.0-empty-to-avoid-conflict-with-guava` | Apache-2.0 | [Link](https://github.com/google/guava) | `b372a037d4230aa5...` |
 | `com.squareup.okhttp:okhttp` | `2.7.2` | Apache-2.0 | [Link](https://github.com/square/okhttp/okhttp/) | `b4c943138fcef2bc...` |
-| `com.squareup.okio:okio` | `1.6.0` | Apache-2.0 | [Link](https://github.com/square/okio/okio/) | `114bdc1f47338a68...` |
+| `com.squareup.okio:okio` | `3.4.0` | Apache-2.0 | [Link](https://github.com/square/okio/) | - |
+| `com.squareup.okio:okio-jvm` | `3.4.0` | Apache-2.0 | [Link](https://github.com/square/okio/) | `0139ec7a506dbbd5...` |
 | `javax.inject:javax.inject` | `1` | Apache-2.0 | [Link](http://code.google.com/p/atinject/source/checkout) | `91c77044a50c4816...` |
 | `org.checkerframework:checker-qual` | `3.43.0` | MIT | [Link](https://github.com/typetools/checker-framework.git) | `3fbc2e98f05854c3...` |
 | `org.jetbrains:annotations` | `23.0.0` | Apache-2.0 | [Link](https://github.com/JetBrains/java-annotations) | `7b0f19724082cbfc...` |
+| `org.jetbrains.kotlin:kotlin-android-extensions-runtime` | `1.9.22` | Apache-2.0 | [Link](https://github.com/JetBrains/kotlin) | `f00537c7023e6049...` |
+| `org.jetbrains.kotlin:kotlin-parcelize-runtime` | `1.9.22` | Apache-2.0 | [Link](https://github.com/JetBrains/kotlin) | `f0077f35ec828e14...` |
 | `org.jetbrains.kotlin:kotlin-stdlib` | `2.1.0` | Apache-2.0 | [Link](https://github.com/JetBrains/kotlin) | `d6f91b7b0f306cca...` |
+| `org.jetbrains.kotlin:kotlin-stdlib-common` | `2.1.0` | Apache-2.0 | [Link](https://github.com/JetBrains/kotlin) | - |
 | `org.jetbrains.kotlin:kotlin-stdlib-jdk7` | `1.8.22` | Apache-2.0 | [Link](https://github.com/JetBrains/kotlin) | `055f5cb24287fa10...` |
+| `org.jetbrains.kotlin:kotlin-stdlib-jdk8` | `1.8.22` | Apache-2.0 | [Link](https://github.com/JetBrains/kotlin) | `4198b0eaf090a4f2...` |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | `1.9.0` | Apache-2.0 | [Link](https://github.com/Kotlin/kotlinx.coroutines) | `bd783acd2f973884...` |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core` | `1.9.0` | Apache-2.0 | [Link](https://github.com/Kotlin/kotlinx.coroutines) | - |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm` | `1.9.0` | Apache-2.0 | [Link](https://github.com/Kotlin/kotlinx.coroutines) | `ad89c2892235e670...` |
@@ -142,25 +177,32 @@ Contains **118** validated release runtime dependencies.
 ### Android Software Development Kit License
 Terms / License URL: https://developer.android.com/studio/terms.html
 
-Applies to (13):
+Applies to (20):
 - `com.google.android.gms:play-services-ads:23.6.0` (play-services-ads)
 - `com.google.android.gms:play-services-ads-base:23.6.0` (play-services-ads-base)
 - `com.google.android.gms:play-services-ads-identifier:18.0.0` (play-services-ads-identifier)
 - `com.google.android.gms:play-services-ads-lite:23.6.0` (play-services-ads-lite)
 - `com.google.android.gms:play-services-appset:16.0.1` (play-services-appset)
 - `com.google.android.gms:play-services-base:18.5.0` (play-services-base)
-- `com.google.android.gms:play-services-basement:18.4.0` (play-services-basement)
+- `com.google.android.gms:play-services-basement:18.5.0` (play-services-basement)
 - `com.google.android.gms:play-services-location:21.3.0` (play-services-location)
 - `com.google.android.gms:play-services-maps:19.0.0` (play-services-maps)
-- `com.google.android.gms:play-services-measurement-base:20.1.2` (play-services-measurement-base)
-- `com.google.android.gms:play-services-measurement-sdk-api:20.1.2` (play-services-measurement-sdk-api)
+- `com.google.android.gms:play-services-measurement:22.4.0` (play-services-measurement)
+- `com.google.android.gms:play-services-measurement-api:22.4.0` (play-services-measurement-api)
+- `com.google.android.gms:play-services-measurement-base:22.4.0` (play-services-measurement-base)
+- `com.google.android.gms:play-services-measurement-impl:22.4.0` (play-services-measurement-impl)
+- `com.google.android.gms:play-services-measurement-sdk:22.4.0` (play-services-measurement-sdk)
+- `com.google.android.gms:play-services-measurement-sdk-api:22.4.0` (play-services-measurement-sdk-api)
+- `com.google.android.gms:play-services-stats:17.0.2` (play-services-stats)
 - `com.google.android.gms:play-services-tasks:18.2.0` (play-services-tasks)
 - `com.google.android.ump:user-messaging-platform:3.0.0` (user-messaging-platform)
+- `com.google.firebase:firebase-analytics:22.4.0` (firebase-analytics)
+- `com.google.firebase:firebase-measurement-connector:20.0.1` (firebase-measurement-connector)
 
 ### Apache-2.0
 Terms / License URL: https://www.apache.org/licenses/LICENSE-2.0
 
-Applies to (96):
+Applies to (122):
 - `androidx.activity:activity:1.9.3` (Activity)
 - `androidx.activity:activity-ktx:1.9.3` (Activity Kotlin Extensions)
 - `androidx.annotation:annotation:1.8.1` (Annotation)
@@ -184,6 +226,17 @@ Applies to (96):
 - `androidx.customview:customview:1.1.0` (Android Support Library Custom View)
 - `androidx.customview:customview-poolingcontainer:1.0.0` (androidx.customview:poolingcontainer)
 - `androidx.databinding:viewbinding:8.10.1` (viewbinding)
+- `androidx.datastore:datastore:1.1.3` (DataStore)
+- `androidx.datastore:datastore-android:1.1.3` (DataStore)
+- `androidx.datastore:datastore-core:1.1.3` (DataStore Core)
+- `androidx.datastore:datastore-core-android:1.1.3` (DataStore Core)
+- `androidx.datastore:datastore-core-okio:1.1.3` (DataStore Core Okio)
+- `androidx.datastore:datastore-core-okio-jvm:1.1.3` (DataStore Core Okio)
+- `androidx.datastore:datastore-preferences:1.1.3` (Preferences DataStore)
+- `androidx.datastore:datastore-preferences-android:1.1.3` (Preferences DataStore)
+- `androidx.datastore:datastore-preferences-core:1.1.3` (Preferences DataStore Core)
+- `androidx.datastore:datastore-preferences-core-jvm:1.1.3` (Preferences DataStore Core)
+- `androidx.datastore:datastore-preferences-proto:1.1.3` (Preferences DataStore Proto)
 - `androidx.documentfile:documentfile:1.0.0` (Android Support Library Document File)
 - `androidx.drawerlayout:drawerlayout:1.1.1` (Android Support Library Drawer Layout)
 - `androidx.dynamicanimation:dynamicanimation:1.0.0` (Android Support DynamicAnimation)
@@ -211,8 +264,8 @@ Applies to (96):
 - `androidx.loader:loader:1.0.0` (Android Support Library loader)
 - `androidx.localbroadcastmanager:localbroadcastmanager:1.0.0` (Android Support Library Local Broadcast Manager)
 - `androidx.print:print:1.0.0` (Android Support Library Print)
-- `androidx.privacysandbox.ads:ads-adservices:1.0.0-beta05` (Privacy Sandbox for Ad Services)
-- `androidx.privacysandbox.ads:ads-adservices-java:1.0.0-beta05` (androidx.privacysandbox.ads:ads-adservices-java)
+- `androidx.privacysandbox.ads:ads-adservices:1.1.0-beta11` (Privacy Sandbox for Ad Services)
+- `androidx.privacysandbox.ads:ads-adservices-java:1.1.0-beta11` (androidx.privacysandbox.ads:ads-adservices-java)
 - `androidx.profileinstaller:profileinstaller:1.4.0` (Profile Installer)
 - `androidx.recyclerview:recyclerview:1.3.2` (Android Support RecyclerView)
 - `androidx.resourceinspection:resourceinspection-annotation:1.0.1` (Android Resource Inspection - Annotations)
@@ -233,26 +286,41 @@ Applies to (96):
 - `androidx.webkit:webkit:1.11.0-alpha02` (WebKit)
 - `androidx.work:work-runtime:2.7.0` (Android WorkManager Runtime)
 - `com.android.volley:volley:1.2.1` (Volley)
-- `com.google.android.datatransport:transport-api:3.1.0` (transport-api)
-- `com.google.android.datatransport:transport-backend-cct:3.2.0` (transport-backend-cct)
-- `com.google.android.datatransport:transport-runtime:3.2.0` (transport-runtime)
+- `com.google.android.datatransport:transport-api:3.2.0` (transport-api)
+- `com.google.android.datatransport:transport-backend-cct:3.3.0` (transport-backend-cct)
+- `com.google.android.datatransport:transport-runtime:3.3.0` (transport-runtime)
 - `com.google.android.material:material:1.12.0` (Material Components for Android)
 - `com.google.auto.value:auto-value-annotations:1.6.2` (AutoValue Annotations)
 - `com.google.code.findbugs:jsr305:3.0.2` (FindBugs-jsr305)
 - `com.google.code.gson:gson:2.10` (Gson)
 - `com.google.errorprone:error_prone_annotations:2.28.0` (error-prone annotations)
+- `com.google.firebase:firebase-annotations:16.2.0` (firebase-annotations)
+- `com.google.firebase:firebase-common:21.0.0` (firebase-common)
+- `com.google.firebase:firebase-common-ktx:21.0.0` (firebase-common-ktx)
+- `com.google.firebase:firebase-components:18.0.0` (firebase-components)
+- `com.google.firebase:firebase-config-interop:16.0.1` (firebase-config-interop)
+- `com.google.firebase:firebase-crashlytics:19.4.2` (firebase-crashlytics)
+- `com.google.firebase:firebase-datatransport:19.0.0` (firebase-datatransport)
 - `com.google.firebase:firebase-encoders:17.0.0` (firebase-encoders)
-- `com.google.firebase:firebase-encoders-json:18.0.0` (firebase-encoders-json)
+- `com.google.firebase:firebase-encoders-json:18.0.1` (firebase-encoders-json)
 - `com.google.firebase:firebase-encoders-proto:16.0.0` (firebase-encoders-proto)
+- `com.google.firebase:firebase-installations:18.0.0` (firebase-installations)
+- `com.google.firebase:firebase-installations-interop:17.2.0` (firebase-installations-interop)
+- `com.google.firebase:firebase-sessions:2.1.0` (firebase-sessions)
 - `com.google.guava:failureaccess:1.0.2` (Guava InternalFutureFailureAccess and InternalFutures)
 - `com.google.guava:guava:33.3.0-android` (Guava: Google Core Libraries for Java)
 - `com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava` (Guava ListenableFuture only)
 - `com.squareup.okhttp:okhttp:2.7.2` (OkHttp)
-- `com.squareup.okio:okio:1.6.0` (Okio)
+- `com.squareup.okio:okio:3.4.0` (okio)
+- `com.squareup.okio:okio-jvm:3.4.0` (okio)
 - `javax.inject:javax.inject:1` (javax.inject)
 - `org.jetbrains:annotations:23.0.0` (JetBrains Java Annotations)
+- `org.jetbrains.kotlin:kotlin-android-extensions-runtime:1.9.22` (Kotlin Android Extensions Runtime)
+- `org.jetbrains.kotlin:kotlin-parcelize-runtime:1.9.22` (Parcelize Runtime)
 - `org.jetbrains.kotlin:kotlin-stdlib:2.1.0` (Kotlin Stdlib)
+- `org.jetbrains.kotlin:kotlin-stdlib-common:2.1.0` (Kotlin Stdlib Common)
 - `org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22` (Kotlin Stdlib Jdk7)
+- `org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22` (Kotlin Stdlib Jdk8)
 - `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0` (kotlinx-coroutines-android)
 - `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0` (kotlinx-coroutines-core)
 - `org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0` (kotlinx-coroutines-core)
@@ -417,6 +485,26 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+```
+
+### BSD-3-Clause
+Terms / License URL: https://opensource.org/licenses/BSD-3-Clause
+
+Applies to (1):
+- `androidx.datastore:datastore-preferences-external-protobuf:1.1.3` (Preferences External Protobuf)
+
+```text
+Copyright (c) <year> <owner>. 
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### Google Maps Platform Terms of Service

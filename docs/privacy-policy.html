@@ -37,7 +37,7 @@
       <strong>App Package:</strong> <code>com.thinkingparts.ridesync</code>
     </p>
     <p>
-      RideSync is an Android ride-booking comparison utility that helps you compare fares and launch Uber, Ola, Rapido, and Bharat Taxi from one screen.
+      RideSync is an Android ride-booking comparison utility that helps you compare fares and launch Uber, Ola, Rapido, Bharat Taxi, and Namma Yatri from one screen.
     </p>
 
     <h2>1. Information We Access and How It Is Used</h2>
@@ -50,19 +50,21 @@
     <h3>Accessibility Service (<code>RideAccessibilityService</code>)</h3>
     <ul>
       <li>RideSync includes an optional Android Accessibility Service (<strong>RideSync Ride Automation</strong>) that you explicitly enable in Android Settings.</li>
-      <li>When you initiate a fare scan or booking handoff, <code>RideAccessibilityService</code> interacts locally on your device with supported ride apps (Uber, Ola, Rapido, Bharat Taxi) only to enter your chosen pickup/dropoff route, select your chosen ride category, and extract live fare and ETA quotes back into RideSync.</li>
+      <li>When you initiate a fare scan or booking handoff, <code>RideAccessibilityService</code> interacts locally on your device with supported ride apps (Uber, Ola, Rapido, Bharat Taxi, Namma Yatri) only to enter your chosen pickup/dropoff route, select your chosen ride category, and extract live fare and ETA quotes back into RideSync.</li>
       <li>No screen content, credentials, messages, payment details, or accessibility logs are sent to ThinkingParts servers.</li>
     </ul>
 
-    <h3>Advertising &amp; Identifiers</h3>
+    <h3>Advertising, Usage Analytics &amp; Crash Diagnostics</h3>
     <ul>
-      <li>RideSync displays banner and interstitial ads via <strong>Google Mobile Ads (AdMob)</strong>.</li>
-      <li>Google Mobile Ads may collect device identifiers (including Android Advertising ID / <code>AD_ID</code>), IP address, ad interaction events, and diagnostics under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</li>
+      <li>RideSync displays banner and interstitial ads via <strong>Google Mobile Ads (AdMob)</strong>. Google Mobile Ads may collect device identifiers (including Android Advertising ID / <code>AD_ID</code>), IP address, ad interaction events, and diagnostics under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</li>
+      <li>RideSync integrates optional, opt-in <strong>Firebase Analytics</strong> and <strong>Firebase Crashlytics</strong>. Both are <strong>disabled by default</strong> until you grant consent, and open-source/debug builds without Firebase configuration keep telemetry inactive.</li>
+      <li>You can independently toggle <strong>Usage Analytics</strong> and <strong>Crash Diagnostics</strong> anytime under <strong>Options ▾ → Privacy Settings</strong>.</li>
+      <li>When enabled, Advertising ID (<code>AD_ID</code>), analytics SSAID, and ad personalization signals are disabled for Firebase Analytics, and RideSync never transmits names, emails, phone numbers, exact GPS coordinates, street addresses, saved place labels, search queries, API keys, tokens, booking IDs, or feedback text.</li>
     </ul>
 
     <h3>Local Storage</h3>
     <ul>
-      <li>Saved locations, custom place labels (such as Home or Work), ride preferences, and non-personal review-prompt eligibility counters are stored locally on your device via Android <code>SharedPreferences</code>.</li>
+      <li>Saved locations, custom place labels (such as Home or Work), ride and privacy preferences, and non-personal review-prompt eligibility counters are stored locally on your device via Android <code>SharedPreferences</code>.</li>
     </ul>
 
     <h3>User Feedback &amp; Google Play In-App Review</h3>
@@ -73,12 +75,13 @@
 
     <h2>2. Data Sharing and Sale</h2>
     <p>
-      ThinkingParts does not require account registration, does not maintain external user databases, and does not sell your personal data. Third-party SDKs (Google Maps Platform, Google Mobile Ads) and third-party ride apps operate under their respective privacy policies.
+      ThinkingParts does not require account registration, does not maintain external user databases, and does not sell your personal data. Third-party SDKs (Google Maps Platform, Google Mobile Ads, and opt-in Firebase Analytics / Firebase Crashlytics) and third-party ride apps operate under their respective privacy policies.
     </p>
 
     <h2>3. Data Retention &amp; Control</h2>
     <ul>
       <li>Delete saved places anytime in the in-app <strong>Saved</strong> dialog or by uninstalling / clearing app storage.</li>
+      <li>Turn <strong>Usage Analytics</strong> and <strong>Crash Diagnostics</strong> on or off independently anytime in <strong>Options ▾ → Privacy Settings</strong>.</li>
       <li>Revoke location permissions in Android App Settings or turn off <strong>RideSync Ride Automation</strong> in Android Accessibility Settings at any time.</li>
     </ul>
 

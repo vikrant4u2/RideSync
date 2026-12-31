@@ -37,6 +37,7 @@ import com.thinkingparts.ridesync.launcher.ProviderAppLauncher
 import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LocationStorage
 import com.thinkingparts.ridesync.model.RideProvider
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import com.thinkingparts.ridesync.ui.AccessibilityGuideActivity
 import com.thinkingparts.ridesync.ui.MainViewModel
 
@@ -60,14 +61,17 @@ class OnboardingActivity : AppCompatActivity() {
         val coarseGranted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         when {
             fineGranted -> {
+                AppTelemetry.trackPermissionGranted("location_precise")
                 ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.GRANTED_PRECISE)
                 promptDeviceGpsAndAdvanceIfReady()
             }
             coarseGranted -> {
+                AppTelemetry.trackPermissionGranted("location_approximate")
                 ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.GRANTED_APPROXIMATE)
                 promptDeviceGpsAndAdvanceIfReady()
             }
             else -> {
+                AppTelemetry.trackPermissionDenied("location")
                 ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.DENIED)
                 refreshLocationStepUi()
             }
@@ -88,6 +92,7 @@ class OnboardingActivity : AppCompatActivity() {
     ) {
         refreshAccessibilityStepUi()
         if (MainViewModel.isAccessibilityServiceEnabled(this)) {
+            AppTelemetry.trackPermissionGranted("accessibility")
             ftueStorage.setAccessibilityServiceEnabled(true)
             completeOnboardingFlow()
         }
@@ -109,6 +114,9 @@ class OnboardingActivity : AppCompatActivity() {
 
         val restoredStep = savedInstanceState?.getInt(KEY_STEP_INDEX, -1) ?: -1
         val isReplay = intent.getBooleanExtra(EXTRA_REPLAY, false)
+        if (savedInstanceState == null) {
+            AppTelemetry.trackOnboardingStarted(isReplay)
+        }
         val startStep = when {
             restoredStep in 0..MAX_STEP_INDEX -> restoredStep
             isReplay -> STEP_WELCOME
@@ -201,11 +209,14 @@ class OnboardingActivity : AppCompatActivity() {
                 ftueStorage.setAccessibilityServiceEnabled(true)
                 completeOnboardingFlow()
             } else {
+                AppTelemetry.trackPermissionRequested("accessibility")
                 ftueStorage.setAccessibilityDisclosureStatus(FtueConsentStatus.ACCEPTED)
                 accessibilityGuideLauncher.launch(Intent(this, AccessibilityGuideActivity::class.java))
             }
         }
         binding.btnSkipAccessibility.setOnClickListener {
+            AppTelemetry.trackPermissionDenied("accessibility")
+            AppTelemetry.trackOnboardingSkipped("accessibility")
             ftueStorage.setAccessibilityDisclosureStatus(FtueConsentStatus.DECLINED)
             ftueStorage.setAccessibilityServiceEnabled(MainViewModel.isAccessibilityServiceEnabled(this))
             completeOnboardingFlow()
@@ -234,6 +245,17 @@ class OnboardingActivity : AppCompatActivity() {
         binding.btnOnboardingBack.visibility =
             if (currentStepIndex > STEP_WELCOME) View.VISIBLE else View.INVISIBLE
         binding.scrollOnboarding.scrollTo(0, 0)
+
+        val stepName = when (currentStepIndex) {
+            STEP_WELCOME -> "welcome"
+            STEP_COMPARE -> "compare_and_save"
+            STEP_CONNECT -> "connect_apps"
+            STEP_LOCATION -> "enable_location"
+            STEP_ACCESSIBILITY -> "enable_accessibility"
+            else -> "unknown"
+        }
+        AppTelemetry.trackScreenView("onboarding_$stepName", "OnboardingActivity")
+        AppTelemetry.trackOnboardingStepViewed(stepName)
 
         when (currentStepIndex) {
             STEP_WELCOME -> binding.cardWelcomeLogo.announceForAccessibility(getString(R.string.ftue_tagline))
@@ -288,6 +310,7 @@ class OnboardingActivity : AppCompatActivity() {
                 locationStorage.saveLanguageTag(language.tag)
                 ftueStorage.markLanguageSelected()
                 if (language.tag != currentTag) {
+                    AppTelemetry.trackLanguageChanged(language.tag)
                     RideSyncApp.applyLanguageTag(language.tag)
                 } else {
                     renderLanguageCards()
@@ -364,6 +387,7 @@ class OnboardingActivity : AppCompatActivity() {
         val fineGranted = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
         val coarseGranted = hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
         if (!fineGranted && !coarseGranted) {
+            AppTelemetry.trackPermissionRequested("location")
             locationPermissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -469,6 +493,7 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun completeOnboardingFlow() {
+        AppTelemetry.trackOnboardingCompleted()
         ftueStorage.markOnboardingFlowDismissed()
         setResult(RESULT_OK)
         finish()
