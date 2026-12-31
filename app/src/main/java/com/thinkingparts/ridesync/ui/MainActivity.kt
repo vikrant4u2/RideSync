@@ -108,6 +108,7 @@ import com.thinkingparts.ridesync.feedback.FeedbackEmailBuilder
 import com.thinkingparts.ridesync.feedback.FeedbackEntryMode
 import com.thinkingparts.ridesync.feedback.FeedbackFormValidator
 import com.thinkingparts.ridesync.feedback.FeedbackValidationResult
+import com.thinkingparts.ridesync.feedback.OpenSourceLicensesActivity
 import com.thinkingparts.ridesync.feedback.PlayReviewHelper
 import com.thinkingparts.ridesync.feedback.ReviewSuppressionContext
 import com.thinkingparts.ridesync.feedback.ReviewTriggerDecision
@@ -500,6 +501,8 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         binding.btnContactSupport.setOnClickListener { openSupportEmailComposer() }
         binding.rowPrivacyPolicy.setOnClickListener { showPrivacyPolicyDialog() }
         binding.btnPrivacyPolicy.setOnClickListener { showPrivacyPolicyDialog() }
+        binding.rowOpenSourceLicenses.setOnClickListener { openOpenSourceLicenses() }
+        binding.btnOpenSourceLicenses.setOnClickListener { openOpenSourceLicenses() }
 
         binding.btnScanAll.setOnClickListener {
             if (viewModel.uiState.value.batchScanState.isScanning) {
@@ -2792,6 +2795,10 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 .setNegativeButton(R.string.close, null)
                 .show()
         }
+    }
+
+    private fun openOpenSourceLicenses() {
+        startActivity(Intent(this, OpenSourceLicensesActivity::class.java))
     }
 
     private fun showPrivacyPolicyDialog() {

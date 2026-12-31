@@ -391,6 +391,11 @@
     <string name="privacy_dialog_title">RideSync प्राइवेसी पॉलिसी</string>
     <string name="privacy_dialog_summary">• लोकेशन अनुमति का उपयोग केवल पिकअप पहचानने, मैप दिखाने और पता खोजने के लिए होता है।\n• एक्सेसिबिलिटी ऑटोमेशन केवल आपके फ़ोन पर चलता है और पासवर्ड, संदेश या पेमेंट डेटा कभी नहीं पढ़ता।\n• सेव की गई जगहें आपके फ़ोन में ही रहती हैं।\n• वैकल्पिक ईमेल फ़ीडबैक में पता, लोकेशन निर्देशांक या कच्चे लॉग अपने आप शामिल नहीं होते।</string>
     <string name="privacy_open_full">पूरी पॉलिसी खोलें</string>
+    <string name="help_open_source_licenses">ओपन-सोर्स लाइसेंस</string>
+    <string name="open_source_licenses_title">ओपन-सोर्स लाइसेंस</string>
+    <string name="open_source_licenses_subtitle">तृतीय-पक्ष लाइब्रेरी और SDK सूचनाएं</string>
+    <string name="open_source_licenses_back_desc">ओपन-सोर्स लाइसेंस बंद करें</string>
+    <string name="open_source_licenses_unavailable">ओपन-सोर्स लाइसेंस सूचनाएं लोड नहीं हो सकीं।</string>
     <string name="scan_failed_banner_text">%1$s के लिए किराया स्कैन पूरा नहीं हो सका।</string>
     <string name="scan_failed_generic_text">लाइव किराया तुलना में कोई समस्या आई।</string>
 </resources>

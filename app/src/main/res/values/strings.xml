@@ -391,6 +391,12 @@
     <string name="privacy_dialog_title">RideSync Privacy Policy</string>
     <string name="privacy_dialog_summary">• Location access is used only for pickup detection, map centering, and route search when permitted.\n• Accessibility automation runs locally on your device to read ride fares and never collects credentials, messages, or payment info.\n• Saved places stay on your device.\n• Optional email feedback never includes addresses, coordinates, or raw automation logs.</string>
     <string name="privacy_open_full">Open Full Policy</string>
+    <string name="help_open_source_licenses">Open-Source Licenses</string>
+    <string name="open_source_licenses_title">Open-Source Licenses</string>
+    <string name="open_source_licenses_subtitle">Third-party dependencies &amp; SDK notices</string>
+    <string name="open_source_licenses_back_desc">Close Open-Source Licenses</string>
+    <string name="back_arrow_symbol" translatable="false">←</string>
+    <string name="open_source_licenses_unavailable">Open-source license notices could not be loaded.</string>
     <string name="scan_failed_banner_text">Fare scan could not complete for %1$s.</string>
     <string name="scan_failed_generic_text">Live fare comparison encountered a problem.</string>
 </resources>

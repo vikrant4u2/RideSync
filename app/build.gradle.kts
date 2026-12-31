@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.util.Base64
 import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
@@ -236,9 +237,18 @@ abstract class GenerateReleaseComplianceTask : DefaultTask() {
                 val lic = entry["license"] as? Map<String, Any?> ?: return@forEach
                 val key = lic["id"]?.toString() ?: lic["name"]?.toString().orEmpty()
                 @Suppress("UNCHECKED_CAST")
-                val content = (lic["text"] as? Map<String, Any?>)?.get("content")?.toString().orEmpty()
-                if (key.isNotBlank() && content.isNotBlank()) {
-                    texts[key] = content.trim()
+                val textObj = lic["text"] as? Map<String, Any?>
+                val rawContent = textObj?.get("content")?.toString().orEmpty()
+                val encoding = textObj?.get("encoding")?.toString().orEmpty()
+                val decoded = if (encoding.equals("base64", ignoreCase = true) && rawContent.isNotBlank()) {
+                    runCatching {
+                        String(Base64.getMimeDecoder().decode(rawContent), Charsets.UTF_8)
+                    }.getOrElse { rawContent }
+                } else {
+                    rawContent
+                }.replace("\r\n", "\n").trim()
+                if (key.isNotBlank() && decoded.isNotBlank()) {
+                    texts[key] = decoded
                 }
             }
             "$group:$name:$version" to SbomMeta(publisher, sha256, texts)
@@ -357,14 +367,18 @@ abstract class GenerateReleaseComplianceTask : DefaultTask() {
                 libs.forEach { lib ->
                     appendLine("- `${lib.groupId}:${lib.artifactId}:${lib.version}` (${lib.name})")
                 }
-                val resolvedText = collectedLicenseTexts[licKey]
-                    ?: collectedLicenseTexts.entries.firstOrNull { (k, _) ->
-                        k.equals(licKey, ignoreCase = true) || licKey.contains(k, ignoreCase = true)
-                    }?.value
-                if (!resolvedText.isNullOrBlank()) {
+                val resolvedTexts = collectedLicenseTexts[licKey]
+                    ?.let { listOf(licKey to it) }
+                    ?: licKey.split(" OR ").mapNotNull { part ->
+                        val trimmed = part.trim()
+                        collectedLicenseTexts.entries.firstOrNull { (k, _) ->
+                            k.equals(trimmed, ignoreCase = true)
+                        }?.toPair()
+                    }
+                resolvedTexts.forEach { (_, text) ->
                     appendLine()
                     appendLine("```text")
-                    appendLine(resolvedText)
+                    appendLine(text)
                     appendLine("```")
                 }
                 appendLine()
@@ -466,7 +480,7 @@ val syncThirdPartyNotices = tasks.register<SyncRootNoticesTask>("syncThirdPartyN
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
+    onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(
             generateReleaseCompliance,
             GenerateReleaseComplianceTask::generatedAssetsDir
