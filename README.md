@@ -52,6 +52,16 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
 3. Run the app on an Android device (API 26+) with Uber, Ola, Rapido, Bharat Taxi, and/or Namma Yatri installed.
 4. Tap **Scan All Apps** (or expand **Options** → **Enable Automation**) to open the guided Picture-in-Picture walkthrough and enable **RideSync Ride Automation** in Android Accessibility Settings.
 
+## Automated License Reporting & SBOM
+Every release build (`assembleRelease` / `bundleRelease`) and CI run automatically validates dependency licenses and produces updated SBOMs, inventories, and third-party notices:
+- **License Policy Validation (`app.cash.licensee`)**: Validates `androidRelease` runtime dependencies against approved SPDX licenses and official Google SDK terms via `./gradlew :app:licenseeAndroidRelease`.
+- **CycloneDX v1.6 SBOM (`org.cyclonedx.bom`)**: Generates `app/build/reports/compliance/ridesync-release-sbom.json` and `.xml` for `releaseRuntimeClasspath` via `./gradlew :app:cyclonedxDirectBom`.
+- **Dependency Inventory & Notices (`:app:generateReleaseCompliance` / `:app:syncThirdPartyNotices`)**:
+  - Embeds `assets/third_party_notices.txt` inside every release APK and AAB.
+  - Writes `app/build/reports/compliance/ridesync-dependency-inventory.csv` and `app/build/reports/compliance/THIRD_PARTY_NOTICES.md`.
+  - Automatically syncs [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) at the repository root after `assembleRelease` and `bundleRelease`.
+- **CI Release Attachment (`.github/workflows/release-compliance.yml`)**: Runs unit tests, Licensee checks, and SBOM/notice generation on pushes/PRs, and attaches compliance artifacts automatically to `v*` GitHub Releases.
+
 > Note: Accessibility node selectors rely on visible UI labels inside third-party apps (Uber, Ola, Rapido, Bharat Taxi, Namma Yatri) and may require heuristic updates in `ProviderUiProfiles` / `RideAutomationEngine` if a provider redesigns its UI.
 
 ## License
