@@ -53,3 +53,7 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
 4. Tap **Scan All Apps** (or expand **Options** → **Enable Automation**) to open the guided Picture-in-Picture walkthrough and enable **RideSync Ride Automation** in Android Accessibility Settings.
 
 > Note: Accessibility node selectors rely on visible UI labels inside third-party apps (Uber, Ola, Rapido, Bharat Taxi, Namma Yatri) and may require heuristic updates in `ProviderUiProfiles` / `RideAutomationEngine` if a provider redesigns its UI.
+
+## License
+
+RideSync is licensed under the [Apache License 2.0](LICENSE).
