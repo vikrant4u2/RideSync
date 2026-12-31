@@ -9,6 +9,7 @@ import android.util.Log
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.google.android.play.core.ktx.launchReview
 import com.google.android.play.core.ktx.requestReview
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 
 /**
  * Integrates Google Play's native In-App Review flow and official Play Store listing links
@@ -32,12 +33,15 @@ object PlayReviewHelper {
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
         try {
+            AppTelemetry.trackRatingPromptRequested()
             val manager = ReviewManagerFactory.create(activity.applicationContext)
             val reviewInfo = manager.requestReview()
             if (activity.isFinishing || activity.isDestroyed) return
             onAttemptInitiated()
             manager.launchReview(activity, reviewInfo)
+            AppTelemetry.trackRatingPromptShown()
         } catch (t: Throwable) {
+            AppTelemetry.trackRatingPromptFailed(t.javaClass.simpleName)
             Log.w("RideSyncReview", "In-App Review unavailable or suppressed", t)
         }
     }

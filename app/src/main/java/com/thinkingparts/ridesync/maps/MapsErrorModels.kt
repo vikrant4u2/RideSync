@@ -1,6 +1,7 @@
 package com.thinkingparts.ridesync.maps
 
 import androidx.annotation.StringRes
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 
 enum class MapsOperation {
     MAP_RENDER,
@@ -126,6 +127,7 @@ object MapsTelemetryTracker : MapsTelemetryHook {
                 detail = "${operation.name}:${classification.name}:$reasonCode"
             )
         )
+        AppTelemetry.trackMapsFailure(operation, classification, reasonCode, isPermanent)
     }
 
     @Synchronized

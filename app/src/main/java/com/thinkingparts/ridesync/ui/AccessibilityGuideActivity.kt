@@ -20,6 +20,7 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.databinding.ActivityAccessibilityGuideBinding
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -60,7 +61,9 @@ class AccessibilityGuideActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppTelemetry.trackScreenView("accessibility_guide", "AccessibilityGuideActivity")
         if (MainViewModel.isAccessibilityServiceEnabled(this) && !isInPictureInPictureMode) {
+            AppTelemetry.trackPermissionGranted("accessibility")
             returnToRideSync()
         }
     }

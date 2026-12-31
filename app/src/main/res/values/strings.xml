@@ -399,4 +399,14 @@
     <string name="open_source_licenses_unavailable">Open-source license notices could not be loaded.</string>
     <string name="scan_failed_banner_text">Fare scan could not complete for %1$s.</string>
     <string name="scan_failed_generic_text">Live fare comparison encountered a problem.</string>
+
+    <string name="privacy_settings_section_title">PRIVACY SETTINGS</string>
+    <string name="privacy_usage_analytics_label">Usage Analytics</string>
+    <string name="privacy_usage_analytics_summary">Optional anonymous usage metrics to help improve comparison flows. No addresses, coordinates, or personal data.</string>
+    <string name="privacy_crash_diagnostics_label">Crash Diagnostics</string>
+    <string name="privacy_crash_diagnostics_summary">Optional sanitized crash and error reports to fix stability issues. Disabled by default.</string>
+    <string name="privacy_analytics_enabled_toast">Usage Analytics enabled</string>
+    <string name="privacy_analytics_disabled_toast">Usage Analytics disabled</string>
+    <string name="privacy_crash_enabled_toast">Crash Diagnostics enabled</string>
+    <string name="privacy_crash_disabled_toast">Crash Diagnostics disabled</string>
 </resources>

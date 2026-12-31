@@ -9,6 +9,7 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.databinding.ActivityOpenSourceLicensesBinding
+import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,6 +30,11 @@ class OpenSourceLicensesActivity : AppCompatActivity() {
         applyInsets()
         binding.btnBackLicenses.setOnClickListener { finish() }
         loadNotices()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppTelemetry.trackScreenView("open_source_licenses", "OpenSourceLicensesActivity")
     }
 
     private fun applyInsets() {

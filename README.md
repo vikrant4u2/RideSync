@@ -37,6 +37,13 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
   - **Stop Automation** button and live activity log dialog.
   - Configurable bottom Google AdMob (`ADMOB_APP_ID`, `ADMOB_BANNER_AD_UNIT_ID`, and `ADMOB_INTERSTITIAL_AD_UNIT_ID`) adaptive banner and pre-scan interstitial.
 
+- **Automated License Reporting & SBOM**: Generates CycloneDX v1.6 SBOMs, dependency CSVs, and `THIRD_PARTY_NOTICES.md` with in-app **Open-Source Licenses** viewer.
+- **Privacy-First Firebase Analytics & Crashlytics (Opt-In)**:
+  - Integrates `firebase-analytics` and `firebase-crashlytics` via Firebase BoM (`com.google.firebase:firebase-bom:33.12.0`) on the free Spark tier with **zero paid services**.
+  - **Open-source compatible**: builds, runs, and passes all CI gates cleanly without `google-services.json` (using safe `NoOp` telemetry backends).
+  - **Disabled by default**: Advertising ID (`AD_ID`), analytics SSAID, and ad personalization are off, and users control **Usage Analytics** and **Crash Diagnostics** independently inside **Options ▾ → Privacy Settings**.
+  - Setup & schema guides: [Firebase Setup](docs/FIREBASE_SETUP.md), [Analytics Event Catalog](docs/ANALYTICS_EVENT_CATALOG.md), [Crashlytics Guide](docs/CRASHLYTICS_GUIDE.md), and [Privacy Policy](PRIVACY_POLICY.md).
+
 ## Setup
 1. Open the project in **Android Studio** (or build via Gradle).
 2. Copy `local.properties.example` to `local.properties` and set your SDK path, Google Maps & Places API key, and optional production AdMob IDs:

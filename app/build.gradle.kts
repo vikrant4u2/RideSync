@@ -53,6 +53,17 @@ val admobInterstitialAdUnitId = localProperties.getProperty("ADMOB_INTERSTITIAL_
     ?: System.getenv("ADMOB_INTERSTITIAL_AD_UNIT_ID")
     ?: "ca-app-pub-3940256099942544/1033173712"
 
+val firebaseDebugOptIn = (localProperties.getProperty("FIREBASE_DEBUG_OPT_IN")
+    ?: project.findProperty("ridesync.firebaseDebugView")?.toString()
+    ?: System.getenv("FIREBASE_DEBUG_OPT_IN"))
+    ?.equals("true", ignoreCase = true) == true
+
+val hasGoogleServicesConfig = listOf(
+    file("google-services.json"),
+    file("src/debug/google-services.json"),
+    file("src/release/google-services.json")
+).any { it.exists() }
+
 android {
     namespace = "com.thinkingparts.ridesync"
     compileSdk = 36
@@ -75,6 +86,8 @@ android {
         buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
         buildConfigField("String", "ADMOB_BANNER_AD_UNIT_ID", "\"$admobBannerAdUnitId\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_AD_UNIT_ID", "\"$admobInterstitialAdUnitId\"")
+        buildConfigField("Boolean", "FIREBASE_CONFIGURED", hasGoogleServicesConfig.toString())
+        buildConfigField("Boolean", "FIREBASE_DEBUG_OPT_IN", firebaseDebugOptIn.toString())
     }
 
     signingConfigs {
@@ -154,6 +167,11 @@ dependencies {
     // Google Play In-App Review
     implementation("com.google.android.play:review-ktx:2.0.2")
 
+    // Firebase Analytics & Crashlytics (BoM-managed, free Spark-tier services only)
+    implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
+
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
@@ -163,6 +181,7 @@ licensee {
     allow("Apache-2.0")
     allow("MIT")
     allow("BSD-2-Clause")
+    allow("BSD-3-Clause")
     allowUrl("https://developer.android.com/studio/terms.html") {
         because("Android Software Development Kit and Google Play Services License Agreement")
     }
@@ -496,4 +515,23 @@ androidComponents {
 
 tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
     finalizedBy(syncThirdPartyNotices)
+}
+
+if (hasGoogleServicesConfig) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+    android.buildTypes.named("debug") {
+        (this as org.gradle.api.plugins.ExtensionAware).extensions.configure(
+            com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension::class.java
+        ) {
+            mappingFileUploadEnabled = false
+        }
+    }
+    android.buildTypes.named("release") {
+        (this as org.gradle.api.plugins.ExtensionAware).extensions.configure(
+            com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension::class.java
+        ) {
+            mappingFileUploadEnabled = true
+        }
+    }
 }
