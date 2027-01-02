@@ -86,7 +86,23 @@ To verify events live during development without polluting production analytics:
 
 ---
 
-## 5. Release Mapping Files & R8 Compatibility
+## 5. Console Retention Settings (Required)
+
+To match RideSync's privacy disclosures in [`ConsentPurposeRegistry`](../app/src/main/java/com/thinkingparts/ridesync/privacy/ConsentPurposeRegistry.kt) and [`DATA_PROCESSING_INVENTORY.md`](DATA_PROCESSING_INVENTORY.md):
+
+1. **Google Analytics 4 / Firebase Analytics Event & User Data Retention:**
+   - Open Google Analytics Admin → **Data Collection and Modification → Data Retention**.
+   - Set **Event data retention** and **User data retention** to **2 months**.
+   - Set **Reset user data on new activity** to **OFF**.
+   - *Note:* Standard aggregated overview reports in Firebase Analytics / GA4 are not governed by this 2-month user/event deletion limit.
+2. **Firebase Crashlytics Retention:**
+   - Crash traces, sanitized exception reports, and installation identifiers are retained by Firebase Crashlytics for **90 days** before Google's deletion workflow begins across live and backup systems (provider-managed).
+3. **Firebase Performance Monitoring:**
+   - **Not implemented / inactive** (`firebase-perf` is not bundled). Keep `PERFORMANCE_MONITORING` disabled (`isActive = false`) in `ConsentPurposeRegistry` until integrated.
+
+---
+
+## 6. Release Mapping Files & R8 Compatibility
 
 In `app/build.gradle.kts`, when `app/google-services.json` is present:
 - `com.google.gms.google-services` and `com.google.firebase.crashlytics` plugins are applied.
@@ -97,7 +113,7 @@ Offline/open-source builds preserve local R8 mapping outputs under `app/build/ou
 
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 - **Events not appearing in DebugView:**
   1. Confirm `app/google-services.json` exists locally and matches `com.thinkingparts.ridesync`.

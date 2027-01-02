@@ -9,6 +9,7 @@
 -keep class com.thinkingparts.ridesync.ui.MainActivity { <init>(); }
 -keep class com.thinkingparts.ridesync.ui.AccessibilityGuideActivity { <init>(); }
 -keep class com.thinkingparts.ridesync.feedback.OpenSourceLicensesActivity { <init>(); }
+-keep class com.thinkingparts.ridesync.privacy.DataDisclosuresActivity { <init>(); }
 -keep class com.thinkingparts.ridesync.onboarding.OnboardingActivity { <init>(); }
 -keep class com.thinkingparts.ridesync.accessibility.RideAccessibilityService {
     <init>();

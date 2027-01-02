@@ -11,6 +11,8 @@ import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LabeledPlaceShortcutManager
 import com.thinkingparts.ridesync.location.LocationStorage
 import com.thinkingparts.ridesync.model.AppAppearanceMode
+import com.thinkingparts.ridesync.privacy.ConsentRecordStorage
+import com.thinkingparts.ridesync.privacy.RetentionCleanupManager
 import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import com.thinkingparts.ridesync.telemetry.FirebaseTelemetryInitializer
 import com.thinkingparts.ridesync.telemetry.PrivacySettingsStorage
@@ -30,14 +32,17 @@ class RideSyncApp : Application() {
         super.onCreate()
         val storage = LocationStorage(this)
         val privacyStorage = PrivacySettingsStorage(this)
+        val privacyState = privacyStorage.loadState()
         val resolvedLanguage = storage.loadLanguageTag()
-        FirebaseTelemetryInitializer.initialize(this, privacyStorage.loadState())
+        FirebaseTelemetryInitializer.initialize(this, privacyState)
         AppTelemetry.updateContext(languageCode = resolvedLanguage)
         applyAppearanceMode(storage.loadAppearanceMode())
         applyLanguageTag(resolvedLanguage)
         // Defer non-blockingPlaces, launcher shortcuts sync, and AdMob init off the main thread
         // so cold startup does not block on SDK asset parsing or Binder shortcut IPC.
         appScope.launch {
+            ConsentRecordStorage(this@RideSyncApp).syncFromPrivacyStateIfMissing(privacyState)
+            RetentionCleanupManager.runScheduledStartupCleanup(this@RideSyncApp)
             ensurePlacesInitialized(this@RideSyncApp)
             runCatching { LabeledPlaceShortcutManager.sync(this@RideSyncApp, storage.loadRecentLocations()) }
             try {

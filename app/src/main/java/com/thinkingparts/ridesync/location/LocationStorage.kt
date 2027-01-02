@@ -140,10 +140,15 @@ class LocationStorage(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun saveLastPickup(point: LocationPoint?) {
+    fun saveLastPickup(point: LocationPoint?, nowMillis: Long = System.currentTimeMillis()) {
         prefs.edit().apply {
-            if (point == null) remove(KEY_LAST_PICKUP)
-            else putString(KEY_LAST_PICKUP, LocationPointCodec.encode(point))
+            if (point == null) {
+                remove(KEY_LAST_PICKUP)
+                remove(KEY_LAST_PICKUP_TS)
+            } else {
+                putString(KEY_LAST_PICKUP, LocationPointCodec.encode(point))
+                putLong(KEY_LAST_PICKUP_TS, nowMillis)
+            }
         }.apply()
     }
 
@@ -151,19 +156,28 @@ class LocationStorage(context: Context) {
         LocationPointCodec.decode(prefs.getString(KEY_LAST_PICKUP, null))
 
     fun saveLastDropoff(point: LocationPoint?) {
-        prefs.edit().apply {
-            if (point == null) remove(KEY_LAST_DROPOFF)
-            else putString(KEY_LAST_DROPOFF, LocationPointCodec.encode(point))
-        }.apply()
+        // Dropoff is transient to the active search session and is never persisted on disk.
+        if (prefs.contains(KEY_LAST_DROPOFF)) {
+            prefs.edit().remove(KEY_LAST_DROPOFF).apply()
+        }
     }
 
-    fun loadLastDropoff(): LocationPoint? =
-        LocationPointCodec.decode(prefs.getString(KEY_LAST_DROPOFF, null))
+    fun loadLastDropoff(): LocationPoint? = null
 
-    fun addRecentLocation(point: LocationPoint): List<LocationPoint> {
+    fun addRecentLocation(
+        point: LocationPoint,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<LocationPoint> {
         val updated = LocationPointCodec.prependUnique(loadRecentLocations(), point)
+        val tsMap = loadTransientTimestampMap().toMutableMap()
+        if (point.label.isNullOrBlank()) {
+            tsMap[spotKey(point)] = nowMillis
+        } else {
+            tsMap.remove(spotKey(point))
+        }
         prefs.edit()
             .putString(KEY_RECENT_LOCATIONS, LocationPointCodec.encodeList(updated))
+            .putString(KEY_TRANSIENT_RECENT_TS, encodeTimestampMap(tsMap))
             .apply()
         return updated
     }
@@ -267,16 +281,118 @@ class LocationStorage(context: Context) {
     fun clearAll() {
         prefs.edit()
             .remove(KEY_LAST_PICKUP)
+            .remove(KEY_LAST_PICKUP_TS)
             .remove(KEY_LAST_DROPOFF)
             .remove(KEY_RECENT_LOCATIONS)
+            .remove(KEY_TRANSIENT_RECENT_TS)
             .apply()
     }
+
+    /**
+     * Automatically clears legacy dropoff entries, expired unlabeled last pickups,
+     * and expired unlabeled recent searches while keeping user-labeled Saved Places intact.
+     */
+    fun purgeExpiredTransientLocations(
+        nowMillis: Long = System.currentTimeMillis(),
+        ttlMillis: Long = 24L * 60L * 60L * 1000L
+    ): Int {
+        var cleared = 0
+        val editor = prefs.edit()
+        if (prefs.contains(KEY_LAST_DROPOFF)) {
+            editor.remove(KEY_LAST_DROPOFF)
+            cleared++
+        }
+        val pickup = loadLastPickup()
+        val pickupTs = prefs.getLong(KEY_LAST_PICKUP_TS, 0L)
+        if (pickup != null && pickup.label.isNullOrBlank()) {
+            if (pickupTs == 0L) {
+                editor.putLong(KEY_LAST_PICKUP_TS, nowMillis)
+            } else if (nowMillis - pickupTs > ttlMillis) {
+                editor.remove(KEY_LAST_PICKUP)
+                editor.remove(KEY_LAST_PICKUP_TS)
+                cleared++
+            }
+        }
+
+        val currentRecent = loadRecentLocations()
+        val tsMap = loadTransientTimestampMap().toMutableMap()
+        val kept = mutableListOf<LocationPoint>()
+        currentRecent.forEach { pt ->
+            if (!pt.label.isNullOrBlank()) {
+                kept += pt
+            } else {
+                val key = spotKey(pt)
+                val ts = tsMap[key]
+                when {
+                    ts == null -> {
+                        tsMap[key] = nowMillis
+                        kept += pt
+                    }
+                    nowMillis - ts <= ttlMillis -> kept += pt
+                    else -> {
+                        tsMap.remove(key)
+                        cleared++
+                    }
+                }
+            }
+        }
+        editor.putString(KEY_RECENT_LOCATIONS, LocationPointCodec.encodeList(kept))
+        editor.putString(KEY_TRANSIENT_RECENT_TS, encodeTimestampMap(tsMap))
+        editor.apply()
+        return cleared
+    }
+
+    /**
+     * Immediately removes all transient search data (unlabeled pickup, dropoff, unlabeled recents)
+     * while preserving explicitly labeled Saved Places.
+     */
+    fun clearTransientLocationsNow(): Int {
+        var cleared = 0
+        val editor = prefs.edit()
+        if (prefs.contains(KEY_LAST_DROPOFF)) {
+            editor.remove(KEY_LAST_DROPOFF)
+            cleared++
+        }
+        val pickup = loadLastPickup()
+        if (pickup != null && pickup.label.isNullOrBlank()) {
+            editor.remove(KEY_LAST_PICKUP)
+            editor.remove(KEY_LAST_PICKUP_TS)
+            cleared++
+        }
+        val currentRecent = loadRecentLocations()
+        val labeledOnly = currentRecent.filter { !it.label.isNullOrBlank() }
+        cleared += (currentRecent.size - labeledOnly.size).coerceAtLeast(0)
+        editor.putString(KEY_RECENT_LOCATIONS, LocationPointCodec.encodeList(labeledOnly))
+        editor.remove(KEY_TRANSIENT_RECENT_TS)
+        editor.apply()
+        return cleared
+    }
+
+    private fun spotKey(point: LocationPoint): String =
+        "${point.name.trim().lowercase()}|${point.address.trim().lowercase()}"
+
+    private fun loadTransientTimestampMap(): Map<String, Long> {
+        val raw = prefs.getString(KEY_TRANSIENT_RECENT_TS, null) ?: return emptyMap()
+        return raw.split("\n").mapNotNull { line ->
+            val sep = line.lastIndexOf('\t')
+            if (sep <= 0) null
+            else {
+                val ts = line.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null
+                line.substring(0, sep) to ts
+            }
+        }.toMap()
+    }
+
+    private fun encodeTimestampMap(map: Map<String, Long>): String =
+        map.entries.joinToString("\n") { "${it.key}\t${it.value}" }
 
     companion object {
         private const val PREFS_NAME = "ridesync_locations"
         private const val KEY_LAST_PICKUP = "last_pickup"
+        private const val KEY_LAST_PICKUP_TS = "last_pickup_timestamp_ms"
         private const val KEY_LAST_DROPOFF = "last_dropoff"
         private const val KEY_RECENT_LOCATIONS = "recent_locations"
+        private const val KEY_TRANSIENT_RECENT_TS = "transient_recent_timestamps"
         private const val KEY_LAST_CATEGORY = "last_ride_category"
         private const val KEY_SELECTED_CATEGORIES = "selected_ride_categories"
         private const val KEY_PREFERRED_SCAN_PROVIDERS = "preferred_scan_providers"

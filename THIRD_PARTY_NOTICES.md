@@ -1,6 +1,6 @@
 # RideSync Third-Party Dependency Inventory & Notices
 
-Generated automatically by Gradle (`:app:generateReleaseCompliance`) for **RideSync 1.4.2 (versionCode 11)** (`releaseRuntimeClasspath`).
+Generated automatically by Gradle (`:app:generateReleaseCompliance`) for **RideSync 1.5.0 (versionCode 12)** (`releaseRuntimeClasspath`).
 Contains **152** validated release runtime dependencies.
 
 ## License Summary

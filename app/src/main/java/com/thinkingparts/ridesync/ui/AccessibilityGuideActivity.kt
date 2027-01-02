@@ -20,6 +20,9 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.databinding.ActivityAccessibilityGuideBinding
+import com.thinkingparts.ridesync.privacy.ConsentPurposeId
+import com.thinkingparts.ridesync.privacy.ConsentRecordStorage
+import com.thinkingparts.ridesync.privacy.ConsentSource
 import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -85,11 +88,21 @@ class AccessibilityGuideActivity : AppCompatActivity() {
 
     private fun setupControls() {
         binding.btnDeclineGuide.setOnClickListener {
+            ConsentRecordStorage(this).recordDecision(
+                purposeId = ConsentPurposeId.RIDE_PROVIDER_INTEGRATION,
+                status = com.thinkingparts.ridesync.privacy.ConsentStatus.DECLINED,
+                source = ConsentSource.ONBOARDING
+            )
             setResult(RESULT_CANCELED)
             finish()
         }
 
         binding.btnOpenAccessibilitySettings.setOnClickListener {
+            ConsentRecordStorage(this).recordDecision(
+                purposeId = ConsentPurposeId.RIDE_PROVIDER_INTEGRATION,
+                status = com.thinkingparts.ridesync.privacy.ConsentStatus.GRANTED,
+                source = ConsentSource.ONBOARDING
+            )
             openSettingsWithPipGuide()
         }
     }

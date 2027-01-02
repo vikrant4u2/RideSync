@@ -30,7 +30,9 @@
 
     <application
         android:name=".RideSyncApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -93,6 +95,10 @@
 
         <activity
             android:name=".feedback.OpenSourceLicensesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".privacy.DataDisclosuresActivity"
             android:exported="false" />
 
         <service
