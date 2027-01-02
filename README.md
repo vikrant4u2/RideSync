@@ -42,7 +42,8 @@ RideSync (`com.thinkingparts.ridesync`) is a Material 3 Android ride-booking agg
   - Integrates `firebase-analytics` and `firebase-crashlytics` via Firebase BoM (`com.google.firebase:firebase-bom:33.12.0`) on the free Spark tier with **zero paid services**.
   - **Open-source compatible**: builds, runs, and passes all CI gates cleanly without `google-services.json` (using safe `NoOp` telemetry backends).
   - **Disabled by default**: Advertising ID (`AD_ID`), analytics SSAID, and ad personalization are off, and users control **Usage Analytics** and **Crash Diagnostics** independently inside **Options ▾ → Privacy Settings**.
-  - Setup & schema guides: [Firebase Setup](docs/FIREBASE_SETUP.md), [Analytics Event Catalog](docs/ANALYTICS_EVENT_CATALOG.md), [Crashlytics Guide](docs/CRASHLYTICS_GUIDE.md), and [Privacy Policy](PRIVACY_POLICY.md).
+  - **Purpose-Specific Disclosures & Automated Retention**: Centralized [`ConsentPurposeRegistry`](app/src/main/java/com/thinkingparts/ridesync/privacy/ConsentPurposeRegistry.kt), in-app **Data Disclosures & Retention** center (`DataDisclosuresActivity`), automated transient location / 12-month superseded consent cleanup (`RetentionCleanupManager`), and `allowBackup="false"` cloud backup exclusions.
+  - Setup, inventory & compliance guides: [Firebase Setup](docs/FIREBASE_SETUP.md), [Analytics Event Catalog](docs/ANALYTICS_EVENT_CATALOG.md), [Crashlytics Guide](docs/CRASHLYTICS_GUIDE.md), [Data Processing Inventory & Play Data Safety Matrix](docs/DATA_PROCESSING_INVENTORY.md), and [Privacy Policy](PRIVACY_POLICY.md).
 
 ## Setup
 1. Open the project in **Android Studio** (or build via Gradle).

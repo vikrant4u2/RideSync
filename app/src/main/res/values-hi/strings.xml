@@ -408,4 +408,33 @@
     <string name="privacy_analytics_disabled_toast">उपयोग एनालिटिक्स बंद किया गया</string>
     <string name="privacy_crash_enabled_toast">क्रैश डायग्नोस्टिक्स चालू किया गया</string>
     <string name="privacy_crash_disabled_toast">क्रैश डायग्नोस्टिक्स बंद किया गया</string>
+
+    <string name="privacy_data_disclosures_label">डेटा प्रकटीकरण और प्रतिधारण</string>
+    <string name="privacy_data_disclosures_summary">उद्देश्य के अनुसार डेटा बिंदु, प्राप्तकर्ता, अवधि और सहमति रिकॉर्ड देखें</string>
+    <string name="clear_transient_data_label">अस्थायी खोज और कैश साफ़ करें</string>
+    <string name="clear_transient_data_summary">अस्थायी खोज स्थान, सेशन लॉग व कैश हटाता है (सेव की गई जगहें सुरक्षित रहती हैं)</string>
+    <string name="clear_action">साफ़ करें</string>
+    <string name="data_disclosures_title">डेटा प्रकटीकरण और प्रतिधारण</string>
+    <string name="data_disclosures_subtitle">उद्देश्य-आधारित डेटा सूची और सहमति रिकॉर्ड</string>
+    <string name="data_disclosures_back_desc">डेटा प्रकटीकरण बंद करें</string>
+    <string name="data_disclosures_notice_version_format">सक्रिय नोटिस वर्ज़न: %1$s</string>
+    <string name="data_disclosures_overview">नीचे प्रत्येक उद्देश्य के लिए RideSync और शामिल SDKs द्वारा वास्तव में एकत्र किए जाने वाले डेटा बिंदु, संग्रहण स्थान, प्रतिधारण अवधि, हटाने का तरीका और तृतीय-पक्ष प्राप्तकर्ता दिखाए गए हैं।</string>
+    <string name="consent_audit_summary_format">स्थानीय पुराने सहमति रिकॉर्ड: %1$d (%2$d दिनों बाद स्वतः हट जाते हैं)।</string>
+    <string name="withdraw_optional_consents_action">वैकल्पिक सहमति वापस लें</string>
+    <string name="clear_transient_data_action">अस्थायी डेटा साफ़ करें</string>
+    <string name="optional_consents_withdrawn_toast">वैकल्पिक टेलीमेट्री सहमति वापस ले ली गई</string>
+    <string name="transient_data_cleared_format">%1$d अस्थायी स्थान और %2$d अस्थायी कैश फ़ाइलें हटाई गईं</string>
+    <string name="purpose_badge_optional">वैकल्पिक</string>
+    <string name="purpose_badge_core">मुख्य</string>
+    <string name="purpose_badge_inactive">निष्क्रिय / लागू नहीं</string>
+    <string name="disclosure_recorded_consent">दर्ज सहमति</string>
+    <string name="disclosure_processing_reason">प्रोसेसिंग कारण</string>
+    <string name="disclosure_storage_location">संग्रहण</string>
+    <string name="disclosure_recipients">प्राप्तकर्ता / प्रोसेसर</string>
+    <string name="disclosure_retention_local">स्थानीय अवधि</string>
+    <string name="disclosure_retention_third_party">तृतीय-पक्ष अवधि</string>
+    <string name="disclosure_deletion_mechanism">हटाने की प्रक्रिया</string>
+    <string name="disclosure_consequences">अस्वीकार / वापस लेने पर</string>
+    <string name="disclosure_data_points_header">सत्यापित डेटा बिंदु (%1$d)</string>
+    <string name="disclosure_provider_transfers_header">प्रत्येक राइड ऐप को भेजा जाने वाला डेटा</string>
 </resources>

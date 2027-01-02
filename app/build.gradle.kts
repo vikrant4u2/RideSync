@@ -72,11 +72,11 @@ android {
         applicationId = "com.thinkingparts.ridesync"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.4.2"
+        versionCode = 12
+        versionName = "1.5.0"
 
         group = "com.thinkingparts.ridesync"
-        version = versionName ?: "1.4.2"
+        version = versionName ?: "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "hi")

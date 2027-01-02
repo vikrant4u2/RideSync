@@ -43,6 +43,12 @@ import com.thinkingparts.ridesync.model.QuoteKey
 import com.thinkingparts.ridesync.model.QuoteSource
 import com.thinkingparts.ridesync.model.RideCategory
 import com.thinkingparts.ridesync.model.RideProvider
+import com.thinkingparts.ridesync.privacy.CleanupSummary
+import com.thinkingparts.ridesync.privacy.ConsentPurposeId
+import com.thinkingparts.ridesync.privacy.ConsentRecordStorage
+import com.thinkingparts.ridesync.privacy.ConsentSource
+import com.thinkingparts.ridesync.privacy.ConsentStatus
+import com.thinkingparts.ridesync.privacy.RetentionCleanupManager
 import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import com.thinkingparts.ridesync.telemetry.PrivacySettingsStorage
 import com.thinkingparts.ridesync.telemetry.TelemetryPrivacyState
@@ -154,6 +160,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val ftueStorage = FtueStorage(application)
     private val reviewStorage = ReviewStorage(application)
     private val privacyStorage = PrivacySettingsStorage(application)
+    private val consentStorage = ConsentRecordStorage(application)
 
     private val _pickup = MutableStateFlow(locationStorage.loadLastPickup())
     private val _dropoff = MutableStateFlow<LocationPoint?>(null)
@@ -480,6 +487,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!FtuePolicy.canUseAutoConfirmBooking(_ftueState.value) && _autoConfirm.value) {
             _autoConfirm.value = false
         }
+        val persistedPrivacy = privacyStorage.loadState()
+        if (_privacyState.value != persistedPrivacy) {
+            _privacyState.value = persistedPrivacy
+            AppTelemetry.applyPrivacyPreferences(persistedPrivacy)
+        }
+        val persistedRecents = locationStorage.loadRecentLocations()
+        if (_recentLocations.value != persistedRecents) {
+            applyRecentLocations(persistedRecents)
+        }
+        if (_pickup.value?.label.isNullOrBlank() && locationStorage.loadLastPickup() == null) {
+            _pickup.value = null
+        }
     }
 
     fun refreshFtueState(
@@ -669,12 +688,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val updated = privacyStorage.setUsageAnalyticsEnabled(enabled)
         _privacyState.value = updated
         AppTelemetry.applyPrivacyPreferences(updated)
+        consentStorage.recordDecision(
+            purposeId = ConsentPurposeId.USAGE_ANALYTICS,
+            status = if (enabled) ConsentStatus.GRANTED else ConsentStatus.WITHDRAWN,
+            source = ConsentSource.PRIVACY_SETTINGS
+        )
     }
 
     fun setCrashDiagnosticsEnabled(enabled: Boolean) {
         val updated = privacyStorage.setCrashDiagnosticsEnabled(enabled)
         _privacyState.value = updated
         AppTelemetry.applyPrivacyPreferences(updated)
+        consentStorage.recordDecision(
+            purposeId = ConsentPurposeId.CRASH_DIAGNOSTICS,
+            status = if (enabled) ConsentStatus.GRANTED else ConsentStatus.WITHDRAWN,
+            source = ConsentSource.PRIVACY_SETTINGS
+        )
+    }
+
+    fun recordLocationConsentDecision(granted: Boolean, source: ConsentSource) {
+        consentStorage.recordDecision(
+            purposeId = ConsentPurposeId.LOCATION_SERVICES,
+            status = if (granted) ConsentStatus.GRANTED else ConsentStatus.DECLINED,
+            source = source
+        )
+    }
+
+    fun clearTransientAndCacheData(): CleanupSummary {
+        val summary = RetentionCleanupManager.clearAllTransientAndCacheData(getApplication())
+        applyRecentLocations(locationStorage.loadRecentLocations())
+        if (_pickup.value?.label.isNullOrBlank()) {
+            _pickup.value = null
+        }
+        _dropoff.value = null
+        return summary
     }
 
     fun setAutoConfirmEnabled(enabled: Boolean) {

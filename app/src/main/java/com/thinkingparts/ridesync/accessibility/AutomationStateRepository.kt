@@ -93,6 +93,11 @@ object AutomationStateRepository {
         }
     }
 
+    fun clearTransientSessionState() {
+        _quotes.value = emptyMap()
+        _automationState.value = AutomationState()
+    }
+
     fun seedQuotes(initial: Map<QuoteKey, RideQuote>) {
         _quotes.update { current ->
             initial + current

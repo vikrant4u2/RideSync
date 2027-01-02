@@ -93,6 +93,8 @@ import com.thinkingparts.ridesync.BuildConfig
 import com.thinkingparts.ridesync.R
 import com.thinkingparts.ridesync.RideSyncApp
 import com.thinkingparts.ridesync.databinding.ActivityMainBinding
+import com.thinkingparts.ridesync.privacy.ConsentSource
+import com.thinkingparts.ridesync.privacy.DataDisclosuresActivity
 import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import com.thinkingparts.ridesync.databinding.DialogAppearanceBinding
 import com.thinkingparts.ridesync.databinding.DialogFeedbackBinding
@@ -244,6 +246,7 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
         val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         refreshFtueFromViewModel()
+        viewModel.recordLocationConsentDecision(granted, ConsentSource.SYSTEM_PERMISSION)
         if (granted) {
             AppTelemetry.trackPermissionGranted("location")
             enableMyLocationLayerIfPermitted()
@@ -564,6 +567,27 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
                 Toast.LENGTH_SHORT
             ).show()
         }
+
+        val openDisclosuresClick = View.OnClickListener {
+            startActivity(Intent(this, DataDisclosuresActivity::class.java))
+        }
+        binding.rowDataDisclosures.setOnClickListener(openDisclosuresClick)
+        binding.btnDataDisclosures.setOnClickListener(openDisclosuresClick)
+
+        val clearTransientClick = View.OnClickListener {
+            val summary = viewModel.clearTransientAndCacheData()
+            Toast.makeText(
+                this,
+                getString(
+                    R.string.transient_data_cleared_format,
+                    summary.clearedTransientLocations,
+                    summary.deletedTempCacheFiles
+                ),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        binding.rowClearTransientData.setOnClickListener(clearTransientClick)
+        binding.btnClearTransientData.setOnClickListener(clearTransientClick)
 
         reorderCategoryChips(viewModel.startupCategory(), viewModel.startupSelectedCategories())
 

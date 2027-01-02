@@ -37,6 +37,10 @@ import com.thinkingparts.ridesync.launcher.ProviderAppLauncher
 import com.thinkingparts.ridesync.location.AppLanguageCatalog
 import com.thinkingparts.ridesync.location.LocationStorage
 import com.thinkingparts.ridesync.model.RideProvider
+import com.thinkingparts.ridesync.privacy.ConsentPurposeId
+import com.thinkingparts.ridesync.privacy.ConsentRecordStorage
+import com.thinkingparts.ridesync.privacy.ConsentSource
+import com.thinkingparts.ridesync.privacy.ConsentStatus
 import com.thinkingparts.ridesync.telemetry.AppTelemetry
 import com.thinkingparts.ridesync.ui.AccessibilityGuideActivity
 import com.thinkingparts.ridesync.ui.MainViewModel
@@ -63,16 +67,31 @@ class OnboardingActivity : AppCompatActivity() {
             fineGranted -> {
                 AppTelemetry.trackPermissionGranted("location_precise")
                 ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.GRANTED_PRECISE)
+                ConsentRecordStorage(this).recordDecision(
+                    purposeId = ConsentPurposeId.LOCATION_SERVICES,
+                    status = ConsentStatus.GRANTED,
+                    source = ConsentSource.ONBOARDING
+                )
                 promptDeviceGpsAndAdvanceIfReady()
             }
             coarseGranted -> {
                 AppTelemetry.trackPermissionGranted("location_approximate")
                 ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.GRANTED_APPROXIMATE)
+                ConsentRecordStorage(this).recordDecision(
+                    purposeId = ConsentPurposeId.LOCATION_SERVICES,
+                    status = ConsentStatus.GRANTED,
+                    source = ConsentSource.ONBOARDING
+                )
                 promptDeviceGpsAndAdvanceIfReady()
             }
             else -> {
                 AppTelemetry.trackPermissionDenied("location")
                 ftueStorage.setLocationPermissionStatus(FtuePermissionStatus.DENIED)
+                ConsentRecordStorage(this).recordDecision(
+                    purposeId = ConsentPurposeId.LOCATION_SERVICES,
+                    status = ConsentStatus.DECLINED,
+                    source = ConsentSource.ONBOARDING
+                )
                 refreshLocationStepUi()
             }
         }
@@ -211,6 +230,11 @@ class OnboardingActivity : AppCompatActivity() {
             } else {
                 AppTelemetry.trackPermissionRequested("accessibility")
                 ftueStorage.setAccessibilityDisclosureStatus(FtueConsentStatus.ACCEPTED)
+                ConsentRecordStorage(this).recordDecision(
+                    purposeId = ConsentPurposeId.RIDE_PROVIDER_INTEGRATION,
+                    status = ConsentStatus.GRANTED,
+                    source = ConsentSource.ONBOARDING
+                )
                 accessibilityGuideLauncher.launch(Intent(this, AccessibilityGuideActivity::class.java))
             }
         }
@@ -218,6 +242,11 @@ class OnboardingActivity : AppCompatActivity() {
             AppTelemetry.trackPermissionDenied("accessibility")
             AppTelemetry.trackOnboardingSkipped("accessibility")
             ftueStorage.setAccessibilityDisclosureStatus(FtueConsentStatus.DECLINED)
+            ConsentRecordStorage(this).recordDecision(
+                purposeId = ConsentPurposeId.RIDE_PROVIDER_INTEGRATION,
+                status = ConsentStatus.DECLINED,
+                source = ConsentSource.ONBOARDING
+            )
             ftueStorage.setAccessibilityServiceEnabled(MainViewModel.isAccessibilityServiceEnabled(this))
             completeOnboardingFlow()
         }

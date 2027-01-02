@@ -409,4 +409,33 @@
     <string name="privacy_analytics_disabled_toast">Usage Analytics disabled</string>
     <string name="privacy_crash_enabled_toast">Crash Diagnostics enabled</string>
     <string name="privacy_crash_disabled_toast">Crash Diagnostics disabled</string>
+
+    <string name="privacy_data_disclosures_label">Data Disclosures &amp; Retention</string>
+    <string name="privacy_data_disclosures_summary">View purpose-specific data points, recipients, retention &amp; consent ledger</string>
+    <string name="clear_transient_data_label">Clear Transient Search &amp; Cache</string>
+    <string name="clear_transient_data_summary">Removes temporary search spots, session logs &amp; caches (keeps Saved Places)</string>
+    <string name="clear_action">Clear</string>
+    <string name="data_disclosures_title">Data Disclosures &amp; Retention</string>
+    <string name="data_disclosures_subtitle">Purpose-specific data inventory &amp; consent records</string>
+    <string name="data_disclosures_back_desc">Close Data Disclosures</string>
+    <string name="data_disclosures_notice_version_format">Active Notice Version: %1$s</string>
+    <string name="data_disclosures_overview">Each processing purpose below lists the audited data points actually collected by RideSync and bundled SDKs, where data is stored, retention periods, deletion paths, and third-party recipients.</string>
+    <string name="consent_audit_summary_format">Local superseded consent records retained: %1$d (automatically purged after %2$d days).</string>
+    <string name="withdraw_optional_consents_action">Withdraw Optional</string>
+    <string name="clear_transient_data_action">Clear Transient</string>
+    <string name="optional_consents_withdrawn_toast">Optional telemetry consents withdrawn</string>
+    <string name="transient_data_cleared_format">Cleared %1$d transient locations and %2$d temporary cache files</string>
+    <string name="purpose_badge_optional">Optional</string>
+    <string name="purpose_badge_core">Core</string>
+    <string name="purpose_badge_inactive">Inactive / Not Implemented</string>
+    <string name="disclosure_recorded_consent">Recorded Consent</string>
+    <string name="disclosure_processing_reason">Purpose Reason</string>
+    <string name="disclosure_storage_location">Storage</string>
+    <string name="disclosure_recipients">Recipients / Processors</string>
+    <string name="disclosure_retention_local">Local Retention</string>
+    <string name="disclosure_retention_third_party">Third-Party Retention</string>
+    <string name="disclosure_deletion_mechanism">Deletion Mechanism</string>
+    <string name="disclosure_consequences">If Declined / Withdrawn</string>
+    <string name="disclosure_data_points_header">Audited Data Points (%1$d)</string>
+    <string name="disclosure_provider_transfers_header">Verified Per-Provider Transfers</string>
 </resources>
